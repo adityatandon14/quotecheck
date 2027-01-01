@@ -1,0 +1,58 @@
+"""A document split into pages, with the repeated headers and footers taken out so quotes can run across a page break."""
+from __future__ import annotations
+
+import re
+from bisect import bisect_right
+from collections import Counter
+from pathlib import Path
+
+from .words import words
+
+
+def _shape(line: str) -> str: return re.sub(r"\d+", "#", line.strip().casefold())
+
+
+def drop_repeats(pages: list[str], depth: int = 3) -> list[str]:
+    """Blanks any line near the top or bottom that shows up on most pages, allowing for the page number changing."""
+    if len(pages) < 3: return pages
+    split, seen = [p.split("\n") for p in pages], Counter()
+    def edges(lines):
+        full = [i for i, x in enumerate(lines) if x.strip()]
+        return set(full[:depth] + full[-depth:])
+    for lines in split: seen.update({_shape(lines[i]) for i in edges(lines)})
+    for lines in split:
+        for i in edges(lines):
+            if seen[_shape(lines[i])] >= max(3, len(pages) // 2): lines[i] = " " * len(lines[i])
+    return ["\n".join(x) for x in split]
+
+
+class Source:
+    def __init__(self, pages: list[str] | str, name: str = "source"):
+        self.name, self.pages = name, drop_repeats([pages] if isinstance(pages, str) else list(pages))
+        self.text = "\n".join(self.pages)
+        self._starts = [0]
+        for p in self.pages[:-1]: self._starts.append(self._starts[-1] + len(p) + 1)
+        self.words = words(self.text)
+        self.line = "\x1f" + "\x1f".join(w.text for w in self.words) + "\x1f"
+        self._at, at = [], 0
+        for w in self.words: self._at.append(at); at += len(w.text) + 1
+
+    def page(self, word: int) -> int: return bisect_right(self._starts, self.words[word].start)
+
+    def find(self, wanted: list[str], start: int = 0) -> int:
+        """Index of the first word of the first match at or after `start`, or -1."""
+        if not wanted or start >= len(self.words): return -1
+        at = self.line.find("\x1f" + "\x1f".join(wanted) + "\x1f", self._at[start])
+        return -1 if at < 0 else bisect_right(self._at, at) - 1
+
+    def original(self, first: int, last: int) -> str:
+        return re.sub(r"\s+", " ", self.text[self.words[first].start:self.words[last].end]).strip()
+
+    @classmethod
+    def from_file(cls, path: str | Path) -> "Source":
+        path = Path(path)
+        if path.suffix.lower() == ".pdf":
+            try: from pypdf import PdfReader
+            except ImportError: raise SystemExit("Reading PDFs needs pypdf: pip install pypdf")
+            return cls([p.extract_text() or "" for p in PdfReader(path).pages], path.name)
+        return cls(path.read_text(encoding="utf-8").split("\f"), path.name)

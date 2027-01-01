@@ -1,0 +1,310 @@
+This section contains both normative and informative material.
+This document describes the common pattern in which an applicant undergoes an identity proofing and enrollment process whereby their identity evidence and attributes are collected, uniquely resolved to a single identity within a given population or context, then validated and verified.
+See SP 800-63-3 Section 6.1 for details on how to choose the most appropriate IAL. A CSP may then bind these attributes to an authenticator (described in SP 800-63B).
+Identity proofing's sole objective is to ensure the applicant is who they claim to be to a stated level of certitude.
+This includes presentation, validation, and verification of the minimum attributes necessary to accomplish identity proofing.
+There may be many different sets that suffice as the minimum, so CSPs should choose this set to balance privacy and the user's usability needs, as well as the likely attributes needed in future uses of the digital identity.
+This document also provides requirements for CSPs collecting additional information used for purposes other than identity proofing.
+Figure 4-1 outlines the basic flow for identity proofing and enrollment.
+The CSP collects PII from the applicant, such as name, address, date of birth, email, and phone number.
+The CSP also collects two forms of identity evidence, such as a driver's license and a passport.
+For example, using the camera of a laptop, the CSP can capture a photo of both sides of both pieces of identity evidence.
+The CSP validates the information supplied in 1a by checking an authoritative source.
+The CSP determines the information supplied by the applicant matches their records.
+The CSP checks the images of the license and the passport, determines there are no alterations, the data encoded in the QR codes matches the plain-text information, the identification numbers follow standard formats, and that physical and digital security features are valid.
+The CSP queries the issuing sources for the license and passport and validates the information matches.
+The CSP asks the applicant to take a photo of themselves, with liveness checks, to match to the license and passport.
+The CSP matches the pictures on the license and the passport to the applicant picture and determines they match.
+The CSP sends an enrollment code to the validated phone number of the applicant, the user provides the enrollment code to the CSP, and the CSP confirms they match, verifying the user is in possession and control of the validated phone number.
+Note: The identity proofing process can be delivered by multiple service providers.
+It is possible, but not expected, that a single organization, process, technique, or technology will fulfill these process steps.
+The following requirements apply to any CSP performing identity proofing at IAL2 or IAL3.
+Identity proofing SHALL NOT be performed to determine suitability or entitlement to gain access to services or benefits.
+Collection of PII SHALL be limited to the minimum necessary to validate the existence of the claimed identity and associate the claimed identity with the applicant providing identity evidence for appropriate identity resolution, validation, and verification.
+This MAY include attributes that correlate identity evidence to authoritative sources and to provide RPs with attributes used to make authorization decisions.
+Measures MAY include providing clear notice, obtaining subscriber consent, or enabling selective use or disclosure of attributes.
+When CSPs use consent measures, CSPs SHALL NOT make consent for the additional processing a condition of the identity service.
+The CSP SHALL provide mechanisms for redress of applicant complaints or problems arising from the identity proofing.
+These mechanisms SHALL be easy for applicants to find and use.
+The CSP SHALL assess the mechanisms for their efficacy in achieving resolution of complaints or problems.
+The identity proofing and enrollment processes SHALL be performed according to an applicable written policy or *practice statement* that specifies the particular steps taken to verify identities.
+The *practice statement* SHALL include control information detailing how the CSP handles proofing errors that result in an applicant not being successfully enrolled.
+The CSP SHALL maintain a record, including audit logs, of all steps taken to verify the identity of the applicant and SHALL record the types of identity evidence presented in the proofing process.
+The schedule of retention for these records (Note: CSPs may be subject to specific retention policies in accordance with applicable laws, regulations, or policies, including any National Archives and Records Administration (NARA) records retention schedules that may apply).
+All PII collected as part of the enrollment process SHALL be protected to ensure confidentiality, integrity, and attribution of the information source.
+The entire proofing transaction, including transactions that involve a third party, SHALL occur over an authenticated protected channel.
+In the event the CSP uses fraud mitigation measures, the CSP SHALL conduct a privacy risk assessment for these mitigation measures.
+In the event a CSP ceases to conduct identity proofing and enrollment processes, the CSP SHALL be responsible for fully disposing of or destroying any sensitive data including PII, or its protection from unauthorized access for the duration of retention.
+The agency SHALL consult with their Senior Agency Official for Privacy (SAOP) to conduct an analysis determining whether the collection of PII to conduct identity proofing triggers Privacy Act requirements.
+The agency SHALL publish a System of Records Notice (SORN) to cover such collection, as applicable.
+The agency SHALL consult with their SAOP to conduct an analysis determining whether the collection of PII to conduct identity proofing triggers E-Government Act of 2002 requirements.
+The agency SHALL publish a Privacy Impact Assessment (PIA) to cover such collection, as applicable.
+The CSP SHOULD NOT collect the Social Security Number (SSN) unless it is necessary for performing identity resolution, and identity resolution cannot be accomplished by collection of another attribute or combination of attributes.
+A CSP that supports only IAL1 SHALL NOT validate and verify attributes.
+The CSP MAY request zero or more self-asserted attributes from the applicant to support their service offering.
+An IAL2 or IAL3 CSP SHOULD support RPs that only require IAL1, if the user consents.
+IAL2 allows for remote or in-person identity proofing.
+IAL2 supports a wide range of acceptable identity proofing techniques in order to increase user adoption, decrease false negatives (legitimate applicants that cannot successfully complete identity proofing), and detect to the best extent possible the presentation of fraudulent identities by a malicious applicant.
+A CSP SHALL preferentially proof according to the requirements in Section 4.4.1. Depending on the population the CSP serves, the CSP MAY additionally implement identity proofing in accordance with Section 4.4.2.
+Collection of PII SHALL be limited to the minimum necessary to resolve to a unique identity in a given context.
+This MAY include the collection of attributes that assist in data queries.
+One piece of STRONG evidence plus two pieces of FAIR evidence.
+See Section 5.2.1 Identity Evidence Quality Requirements for more information on acceptable identity evidence.
+The CSP SHALL validate each piece of evidence with a process that can achieve the same strength as the evidence presented.
+For example, if two forms of STRONG identity evidence are presented, each piece of evidence will be validated at a strength of STRONG.
+See Section 5.2.2 Validating Identity Evidence for more information on validating identity evidence.
+At a minimum, the applicant's binding to identity evidence must be verified by a process that is able to achieve a strength of STRONG.
+Knowledge-based verification (KBV) SHALL NOT be used for in-person (physical or supervised remote) identity verification.
+See Section 5.3 Identity Verification for more information on acceptable identity evidence.
+The CSP SHALL support in-person or remote identity proofing.
+The CSP SHOULD offer both in-person and remote proofing.
+Valid records to confirm address SHALL be issuing source(s) or authoritative source(s).
+The CSP SHOULD confirm address of record through validation of the address contained on any supplied, valid piece of identity evidence.
+The CSP MAY confirm address of record by validating information supplied by the applicant that is not contained on any supplied piece of identity evidence.
+Self-asserted address data that has not been confirmed in records SHALL NOT be used for confirmation.
+If the CSP performs in-person proofing (physical or supervised remote): The CSP SHOULD send a notification of proofing to a confirmed address of record.
+The CSP MAY provide an enrollment code directly to the subscriber if binding to an authenticator will occur at a later time.
+The enrollment code SHALL be valid for a maximum of 7 days.
+The CSP SHALL send an enrollment code to a confirmed address of record for the applicant.
+The applicant SHALL present a valid enrollment code to complete the identity proofing process.
+The CSP SHOULD send the enrollment code to the postal address that has been validated in records.
+The CSP MAY send the enrollment code to a mobile telephone (SMS or voice), landline telephone, or email if it has been validated in records.
+If the enrollment code is also intended to be an authentication factor, it SHALL be reset upon first use.
+24 hours, when sent to an email address of record.
+The CSP SHALL ensure the enrollment code and notification of proofing are sent to different addresses of record.
+For example, if the CSP sends an enrollment code to a phone number validated in records, a proofing notification will be sent to the postal address validated in records or obtained from validated and verified evidence, such as a driver's license.
+Note: Postal address is the preferred method of sending any communications, including enrollment code and notifications, with the applicant.
+However, these guidelines support any confirmed address of record, whether physical or digital.
+The CSP MAY collect biometrics for the purposes of non-repudiation and re-proofing.
+See SP 800-63B, Section 5.2.3 for more detail on biometric collection.
+The CSP SHALL ensure that the minimum assurance-related controls for moderate-impact systems or equivalent are satisfied.
+In instances where an individual cannot meet the identity evidence requirements specified in Section 4.4.1, the agency MAY use a trusted referee to assist in identity proofing the applicant.
+Biometrics are used to detect fraudulent enrollments, duplicate enrollments, and as a mechanism to re-establish binding to a credential.
+In addition, identity proofing at IAL3 is performed in-person (to include supervised remote).
+Collection of PII SHALL be limited to the minimum necessary to resolve to a unique identity record.
+Two pieces of STRONG evidence plus one piece of FAIR evidence.
+Each piece of evidence must be validated with a process that is able to achieve the same strength as the evidence presented.
+At a minimum, the applicant's binding to identity evidence must be verified by a process that is able to achieve a strength of SUPERIOR.
+KBV SHALL NOT be used for in-person (physical or supervised remote) identity verification.
+The CSP SHALL perform all identity proofing steps with the applicant in-person.
+The CSP MAY confirm address of record by validating information supplied by the applicant, not contained on any supplied, valid piece of identity evidence.
+Self-asserted address data SHALL NOT be used for confirmation.
+A notification of proofing SHALL be sent to the confirmed address of record.
+See Section 5.2.3 of SP 800-63B for more detail on biometric collection.
+The CSP SHALL ensure that the minimum assurance-related controls for high-impact systems or equivalent are satisfied.
+An enrollment code allows the CSP to confirm that the applicant controls an address of record, as well as offering the applicant the ability to reestablish binding to their enrollment record.
+Binding NEED NOT be completed in the same session as the original identity proofing transaction.
+Minimally, a random six character alphanumeric or equivalent entropy.
+For example, a code generated using an approved random number generator or a serial number for a physical hardware authenticator.
+A machine-readable optical label, such as a QR Code, that contains data of similar or higher entropy as a random six character alphanumeric.
+This section lists the requirements to resolve, validate, and verify an identity and any supplied identity evidence.
+The goal of identity resolution is to uniquely distinguish an individual within a given population or context.
+Effective identity resolution uses the smallest set of attributes necessary to resolve to a unique individual.
+It provides the CSP an important starting point in the overall identity proofing process, to include the initial detection of potential fraud, but in no way represents a complete and successful identity proofing transaction.
+Exact matches of information used in the proofing process can be difficult to achieve.
+The CSP MAY employ appropriate matching algorithms to account for differences in personal information and other relevant proofing data across multiple forms of identity evidence, issuing sources, and authoritative sources.
+Matching algorithms and rules used SHOULD be available publicly or, at minimum, to the relevant community of interest.
+For example, they may be included as part of the written policy or practice statement referred to in Section 4.2.
+KBV (sometimes referred to as knowledge-based authentication) has historically been used to verify a claimed identity by testing the knowledge of the applicant against information obtained from public databases.
+The CSP MAY use KBV to resolve to a unique, claimed identity.
+Identity validation is made up of three process steps: collecting the appropriate identity evidence, confirming the evidence is genuine and authentic, and confirming the data contained on the identity evidence is valid, current, and related to a real-life subject.
+This section provides quality requirements for identity evidence collected during identity proofing.
+Table 5-1 lists strengths, ranging from unacceptable to superior, of identity evidence that is collected to establish a valid identity.
+Unless otherwise noted, to achieve a given strength the evidence SHALL, at a minimum, meet all the qualities listed.
+Contains information that relates to a real-life subject.
+Table 5-2 lists strengths, ranging from unacceptable to superior, of identity validation performed by the CSP to validate the evidence presented for the current proofing session and the information contained therein.
+Training requirements for personnel validating evidence SHALL be based on the policies, guidelines, or requirements of the CSP or RP.
+The goal of identity verification is to confirm and establish a linkage between the claimed identity and the real-life existence of the subject presenting the evidence.
+Table 5-3 details the verification methods necessary to achieve a given identity verification strength.
+The CSP SHALL adhere to the requirements in Section 5.3.2 if KBV is used to verify an identity.
+The following requirements apply to the identity verification steps for IAL2. There are no restrictions for the use of KBV for identity resolution.
+The CSP SHALL NOT use KBV to verify an applicant's identity against more than one piece of validated identity evidence.
+The CSP SHALL only use information that is expected to be known only to the applicant and the authoritative source, to include any information needed to begin the KBV process.
+Information accessible freely, for a fee in the public domain, or via the black market SHALL NOT be used.
+The CSP SHALL allow a resolved and validated identity to opt out of KBV and leverage another process for verification.
+The CSP SHOULD perform KBV by verifying knowledge of recent transactional history in which the CSP is a participant.
+The CSP SHALL ensure that transaction information has at least 20 bits of entropy.
+For example, to reach minimum entropy requirements, the CSP could ask the applicant for verification of the amount(s) and transaction numbers(s) of a micro-deposit(s) to a valid bank account, so long as the total number of digits is seven or greater.
+The CSP MAY perform KBV by asking the applicant questions to demonstrate they are the owner of the claimed information.
+KBV SHOULD be based on multiple authoritative sources.
+The CSP SHALL require a minimum of four KBV questions with each requiring a correct answer to successfully complete the KBV step.
+The CSP SHOULD require free-form response KBV questions.
+The CSP MAY allow multiple choice questions, however, if multiple choice questions are provided, the CSP SHALL require a minimum of four answer options per question.
+The CSP SHOULD allow two attempts for an applicant to complete the KBV. A CSP SHALL NOT allow more than three attempts to complete the KBV.
+The CSP SHALL time out KBV sessions after two minutes of inactivity per question.
+In cases of session timeout, the CSP SHALL restart the entire KBV process and consider this a failed attempt.
+The CSP SHOULD NOT ask the same KBV questions in subsequent attempts.
+The CSP SHALL NOT ask a KBV question that provides information that could assist in answering any future KBV question in a single session or a subsequent session after a failed attempt.
+The CSP SHALL ensure that any KBV question does not reveal PII that the applicant has not already provided, nor personal information that, when combined with other information in a KBV session, could result in unique identification.
+A physical interaction with the applicant, supervised by an operator.
+An remote interaction with the applicant, supervised by an operator, based on the specific requirements in Section 5.3.3.2.
+The CSP SHALL collect biometrics in such a way that ensures that the biometric is collected from the applicant, and not another subject.
+All biometric performance requirements in SP 800-63B, Section 5.2.3 apply.
+CSPs can employ remote proofing processes to achieve comparable levels of confidence and security to in-person events.
+The following requirements establish comparability between in-person transactions where the applicant is in the same physical location as the CSP to those where the applicant is remote.
+The CSP SHALL monitor the entire identity proofing session, from which the applicant SHALL NOT depart — for example, by a continuous high-resolution video transmission of the applicant.
+The CSP SHALL have a live operator participate remotely with the applicant for the entirety of the identity proofing session.
+The CSP SHALL require all actions taken by the applicant during the identity proofing session to be clearly visible to the remote operator.
+The CSP SHALL require operators to have undergone a training program to detect potential fraud and to properly perform a supervised remote proofing session.
+The CSP SHALL employ physical tamper detection and resistance features appropriate for the environment in which it is located.
+For example, a kiosk located in a restricted area or one where it is monitored by a trusted individual requires less tamper detection than one that is located in a semi-public area such as a shopping mall concourse.
+The CSP SHALL ensure that all communications occur over a mutually authenticated protected channel.
+The CSP MAY use a trusted referee for both remote and in-person processes.
+The CSP SHALL establish written policy and procedures as to how a trusted referee is determined and the lifecycle by which the trusted referee retains their status as a valid referee, to include any restrictions, as well as any revocation and suspension requirements.
+The CSP SHALL proof the trusted referee at the same IAL as the applicant proofing.
+In addition, the CSP SHALL determine the minimum evidence required to bind the relationship between the trusted referee and the applicant.
+The CSP SHOULD perform re-proofing of the subscriber at regular intervals defined in the written policy specified in item 1 above, with the goal of satisfying the requirements of Section 4.4.1.
+The CSP SHALL give special consideration to the legal restrictions of interacting with minors unable to meet the evidence requirements of identity proofing to ensure compliance with the Children's Online Privacy Protection Act of 1998 (COPPA)[COPPA], and other laws, as applicable.
+Minors under age 13 require additional special considerations under COPPA [COPPA], and other laws, to which the CSP SHALL ensure compliance, as applicable.
+The CSP SHOULD involve a parent or legal adult guardian as a trusted referee for an applicant that is a minor, as described elsewhere in this section.
+See 800-63B Section 6.1 Authenticator Binding for instructions on binding authenticators to subscribers.
+This process is made available by a CSP that wants individuals to have an opportunity to obtain new authenticators bound to the existing, identity proofed record, or credential.
+As minimizing the number of times the identity proofing process is repeated benefits the individual and CSP, deriving identity is accomplished by proving possession and successful authentication of an authenticator that is already bound to the original, proofed digital identity.
+The definition of derived in this section does not imply that an authenticator is cryptographically tied to a primary authenticator, for example deriving a key from another key.
+Rather, an authenticator can be derived by simply issuing on the basis of successful authentication with an authenticator that is already bound to a proofed identity, rather than unnecessarily repeating an identity proofing process.
+A claimant seeks to obtain a derived PIV, bound to their identity record, for use only within the limits and authorizations of having a PIV smartcard.
+This use case is covered in SP 800-157, Guidelines for Derived Personal Identity Verification (PIV) Credentials.
+An applicant seeks to establish a credential with a CSP with which the individual does not have a pre-existing relationship.
+This use case is covered by allowable identity evidence in Section 5.2.
+As stated above, all requirements for PIV-derived credentials can be found in SP 800-157. For the second use case described above, this guideline does not differentiate between physical and digital identity evidence.
+There are two general categories of threats to the enrollment process: impersonation, and either compromise or malfeasance of the infrastructure provider.
+For more information on security controls, see SP 800-53, Recommended Security and Privacy Controls for Federal Information Systems and Organizations.
+Threats to the enrollment process include impersonation attacks and threats to the transport mechanisms for identity proofing, authenticator binding, and credential issuance.
+Table 7-1 lists the threats related to enrollment and identity proofing.
+Enrollment threats can be deterred by making impersonation more difficult to accomplish or by increasing the likelihood of detection.
+This recommendation deals primarily with methods for making impersonation more difficult; however, it does prescribe certain methods and procedures that may help prove who perpetrated an impersonation.
+At each level, methods are employed to determine that a person with the claimed identity exists, that the applicant is the person entitled to the claimed identity, and that the applicant cannot later repudiate the enrollment.
+As the level of assurance increases, the methods employed provide increasing resistance to casual, systematic, and insider impersonation.
+Table 7-2 lists strategies for mitigating threats to the enrollment and issuance processes.
+These privacy considerations provide information regarding the General Requirements set forth in Section 4.2.
+Section 4.2 requirement 2 permits the collection of only the PII necessary to validate the existence of the claimed identity and associate the claimed identity to the applicant, based on best available practices for appropriate identity resolution, validation, and verification.
+Collecting unnecessary PII can create confusion regarding why information not being used for the identity proofing service is being collected.
+This leads to invasiveness or overreach concerns, which can lead to loss of applicant trust.
+Further, PII retention can become vulnerable to unauthorized access or use.
+Data minimization reduces the amount of PII vulnerable to unauthorized access or use, and encourages trust in the identity proofing process.
+Section 4.2 requirement 13 does not permit the CSP to collect the SSN unless it is necessary for performing identity resolution, when resolution cannot be accomplished by collection of another attribute or combination of attributes.
+Overreliance on the SSN can contribute to misuse and place the applicant at risk of harm, such as through identity theft.
+Nonetheless, the SSN may achieve identity resolution for RPs in particular federal agencies that use SSNs to correlate a subscriber to existing records.
+Thus, this document recognizes the role of the SSN as an identifier and makes appropriate allowance for its use.
+Note: Evidence requirements at the higher IALs preclude using the SSN or the Social Security Card as acceptable identity evidence.
+Prior to collecting the SSN for identity proofing, organizations need to consider any legal obligation to collect the SSN, the necessity of using the SSN for interoperability with third party processes and systems, or operational requirements.
+Operational requirements can be demonstrated by an inability to alter systems, processes, or forms due to cost or unacceptable levels of risk.
+Operational necessity is not justified by ease of use or unwillingness to change.
+For federal agencies, the initial requirement in [Executive Order (EO) 9397] (#9397) to use the SSN as a primary means of identification for individuals working for, with, or conducting business with their agency, has since been eliminated.
+Accordingly, EO 9397 cannot be referenced as the sole authority establishing the collection of the SSN as necessary.
+Federal agencies need to review any decision to collect the SSN relative to their obligation to reduce the collection and unnecessary use of SSNs under Office of Management and Budget policy.
+An effective notice will take into account user experience design standards and research, and an assessment of privacy risks that may arise from the collection.
+Various factors should be considered, including incorrectly inferring that applicants understand why attributes are collected, that collected information may be combined with other data sources, etc.
+An effective notice is never only a pointer leading to a complex, legalistic privacy policy or general terms and conditions that applicants are unlikely to read or understand.
+CSPs may have various business purposes for processing attributes, including providing non-identity services to subscribers.
+However, processing attributes for other purposes than those specified at collection can create privacy risks when individuals are not expecting or comfortable with the additional processing.
+CSPs can determine appropriate measures commensurate with the privacy risk arising from the additional processing.
+For example, absent applicable law, regulation or policy, it may not be necessary to get consent when processing attributes to provide non-identity services requested by subscribers, although notices may help subscribers maintain reliable assumptions about the processing (predictability).
+Other processing of attributes may carry different privacy risks that call for obtaining consent or allowing subscribers more control over the use or disclosure of specific attributes (manageability).
+Subscriber consent needs to be meaningful; therefore, when CSPs do use consent measures, they cannot make acceptance by the subscriber of additional uses a condition of providing the identity service.
+Consult your SAOP if there are questions about whether the proposed processing falls outside the scope of the permitted processing or the appropriate privacy risk mitigation measures.
+Section 4.2 requirement 5 requires the CSP to provide effective mechanisms for redressing applicant complaints or problems arising from the identity proofing, and make the mechanisms easy for applicants to find and access.
+The Privacy Act requires federal CSPs that maintain a system of records to follow procedures to enable applicants to access and, if incorrect, amend their records.
+Any Privacy Act Statement should include a reference to the applicable SORN(s), which provide the applicant with instructions on how to make a request for access or correction.
+Non-federal CSPs should have comparable procedures, including contact information for any third parties if they are the source of the information.
+Section 4.2 requirement 7 and 10 require the CSP to conduct a privacy risk assessment.
+CSPs should be able to justify any response it takes to identified privacy risks, including accepting the risk, mitigating the risk, and sharing the risk.
+The use of applicant consent should be considered a form of sharing the risk, and therefore should only be used when an applicant could reasonably be expected to have the capacity to assess and accept the shared risk.
+Section 4.2 requirement 12 covers specific compliance obligations for federal CSPs.
+The SAOP can similarly assist the agency in determining whether a PIA is required.
+Due to the many components of digital authentication, it is important for the SAOP to have an awareness and understanding of each individual component.
+For example, other privacy artifacts may be applicable to an agency offering or using proofing services such as Data Use Agreements, Computer Matching Agreements, etc.
+The SAOP can assist the agency in determining what additional requirements apply.
+Moreover, a thorough understanding of the individual components of digital authentication will enable the SAOP to thoroughly assess and mitigate privacy risks either through compliance processes or by other means.
+This section is intended to raise implementers' awareness of the usability considerations associated with enrollment and identity proofing (for usability considerations for typical authenticator usage and intermittent events, see SP 800-63B, Section 10.
+A holistic approach considering these key elements is necessary to achieve usability.
+To achieve this goal, organizations have to first familiarize themselves with their users.
+Usability cannot be achieved in a piecemeal manner.
+Performing a usability evaluation on the enrollment and identity proofing process is critical.
+It is important to conduct usability evaluation with representative users, realistic goals and tasks, and appropriate contexts of use.
+The enrollment and identity proofing process should be designed and implemented so it is easy for users to do the right thing, hard to do the wrong thing, and easy to recover when the wrong thing happens.
+From the user's perspective, the three main steps of enrollment and identity proofing are pre-enrollment preparation, the enrollment and proofing session, and post-enrollment actions.
+General and step-specific usability considerations are described in sub-sections below.
+Guidelines and considerations are described from the users' perspective.
+Accessibility differs from usability and is out of scope for this document.
+Section 508 was enacted to eliminate barriers in information technology and require federal agencies to make their electronic and information technology public content accessible to people with disabilities.
+Refer to Section 508 law and standards for accessibility guidance.
+This sub-section provides usability considerations that are applicable across all steps of the enrollment process.
+Usability considerations specific to each step are detailed in Sections 9.2 to 9.4.
+To avoid user frustration, streamline the process required for enrollment to make each step as clear and easy as possible.
+Clearly communicate how and where to acquire technical assistance.
+For example, provide helpful information such as a link to online self-service feature, chat sessions, and a phone number for help desk support.
+Ideally, sufficient information should be provided to enable users to answer their own enrollment preparation questions without outside intervention.
+Clearly explain who is collecting their data and why.
+Also indicate the path their data will take, in particular where the data is being stored.
+Write materials in plain language, typically at a 6th to 8th grade literacy level, and avoid technical jargon.
+Use active voice and conversational style, logically sequence main points, use the same word consistently rather than synonyms to avoid confusion, and use bullets, numbers, and formatting where appropriate to aid readability.
+Consider text legibility, such as font style, size, color, and contrast with surrounding background.
+Text legibility is important because users have different levels of visual acuity.
+Use sans serif font styles for electronic materials and serif fonts for paper materials.
+Use a minimum font size of 12 points, as long as the text fits the display.
+Perform a usability evaluation for each step with representative users.
+Establish realistic goals and tasks, and appropriate contexts of use for the usability evaluation.
+This section describes an effective approach to facilitate sufficient pre-enrollment preparation so users can avoid challenging, frustrating enrollment sessions.
+Ensuring users are as prepared as possible for their enrollment sessions is critical to the overall success and usability of the enrollment and identity proofing process.
+This includes making users aware of exactly what identity evidence will be required.
+Information about the entire process, such as what to expect in each step.
+Clear explanations of the expected timeframes to allow users to plan accordingly.
+Explanation of the need for — and benefits of — identity proofing to allow users to understand the value proposition.
+Information on the monetary amount and acceptable forms of payment, and if there is an enrollment fee.
+Offering a larger variety of acceptable forms of payment allows users to choose their preferred payment operation.
+Information on whether the user's enrollment session will be in-person or in-person over remote channels, and whether a user can choose.
+Only provide information relevant to the allowable session option(s).
+Information on the location(s), whether a user can choose their preferred location, and necessary logistical information for in-person or in-person over remote channels session.
+Note that users may be reluctant to bring identity evidence to certain public places (bank versus supermarket), as it increases exposure to loss or theft.
+An option to set an appointment for in-person or in-person over remote channels identity proofing sessions to minimize wait times.
+If walk-ins are allowed, make it clear to users that their wait times may be greater without an appointment.
+Provide clear instructions for setting up an enrollment session appointment, reminders, and how to reschedule existing appointments.
+Users need information such as date, time, location, and a description of required identity evidence.
+Information on the allowed and required identity evidence and attributes, whether each piece is voluntary or mandatory, and the consequences for not providing the complete set of identity evidence.
+This is especially important due to potential difficulties procuring the necessary identity evidence.
+Where possible, implement tools to make it easier to obtain the necessary identity evidence.
+Inform users of any special requirements for minors and people with unique needs.
+For example, provide users with the information necessary to use trusted referees, such as a notary, legal guardian, or some other form of certified individual that can legally vouch for or act on behalf of the individual (see Section 5.3.4).
+If forms are required: Provide fillable forms before and at the enrollment session.
+Do not require users to have access to a printer.
+Minimize the amount of information users must enter on a form, as users are easily frustrated and more error-prone with longer forms.
+Remind users at the start of the enrollment session of the enrollment session procedure, without expecting them to remember from the pre-enrollment preparation step.
+If the enrollment session does not immediately follow pre-enrollment preparation, it is especially important to clearly remind users of the typical timeframe to complete the proofing and enrollment phase.
+Provide rescheduling options for in-person or in-person over remote channels.
+Provide a checklist with the allowed and required identity evidence to ensure users have the requisite identity evidence to proceed with the enrollment session, including enrollment codes, if applicable.
+If users do not have the complete set of identity evidence, they must be informed regarding whether they can complete a partial identity proofing session.
+Notify users regarding what information will be destroyed, what, if any, information will be retained for future follow-up sessions, and what identity evidence they will need to bring to complete a future session.
+Ideally, users can choose whether they would like to complete a partial identity proofing session.
+During the enrollment session, there are several requirements to provide users with explicit notice at the time of identity proofing, such as what data will be retained on record by the CSP (see Section 4.2. and Section 8. for detailed requirements on notices).
+If users do not perceive benefit(s) to the additional collection or uses, but perceive extra risk, they may be unwilling or hesitant to provide consent or continue the process.
+Provide users with explicit notice of the additional requirements.
+Avoid using KBV since it is extremely problematic from a usability perspective.
+KBV tends to be error-prone and frustrating for users given the limitations of human memory.
+If KBV is used, address the following usability considerations.
+KBV questions should have relevance and context to users for them to be able to answer correctly.
+Phrase KBV questions clearly, as ambiguity can lead to user errors.
+For example, when asking about a user's social security balance, clearly specify which time period as social security accounts fluctuate.
+Prior to being asked KBV questions, users must be informed of: The number of allowed attempts and remaining attempt(s).
+The fact that KBV questions will change on subsequent attempts.
+During the KBV session, provide timeout inactivity warnings prior to timeout.
+When an enrollment code is delivered to a user, include instructions on how to use the code, and the length of time for which the code is valid.
+This is especially important given the short validity timeframes specified in Section 4.4.1.6.
+Inform users that they will be required to repeat the enrollment process if enrollment codes expire or are lost before use.
+Provide users with alternative options as not all users are able to use this level of technology.
+For example, users may not have the technology needed for this approach to be feasible.
+what identity evidence they will need to bring to a future session.
+If enrollment is unsuccessful, provide users with clear instructions for alternative enrollment session types, for example, offering in-person proofing for users that can not complete remote proofing.
+If users receive the authenticator during the enrollment session, provide users information on the use and maintenance of the authenticator.
+For example, information could include instructions for use (especially if there are different requirements for first-time use or initialization), information on authenticator expiration, how to protect the authenticator, and what to do if the authenticator is lost or stolen.
+At the start of the enrollment session, inform users that they must not depart during the session, and that their actions must be visible throughout the session.
+When biometrics are collected during the enrollment session, provide users clear instructions on how to complete the collection process.
+The instructions are best given just prior to the process.
+Since remote identity proofing is conducted online, follow general web usability principles.
+Design the user interface to walk users through the enrollment process.
+Design to support multiple platforms and device sizes.
+Make the navigation consistent, easy to find, and easy to follow.
+Minimize the amount of time that users wait for their authenticator to arrive.
+Shorter wait times will allow users to access information systems and services more quickly.
+Inform users whether they need to go to a physical location to pick up their authenticators.
+The previously-identified usability considerations for appointments and reminders still apply.

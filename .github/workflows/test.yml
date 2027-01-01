@@ -1,0 +1,15 @@
+name: tests
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy: { matrix: { python: ["3.10", "3.13"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - run: pip install pytest rapidfuzz ".[pdf]"
+      - run: python -m pytest -q
+      - name: Benchmark
+        run: python bench/run.py 63a 63c | tee -a "$GITHUB_STEP_SUMMARY"

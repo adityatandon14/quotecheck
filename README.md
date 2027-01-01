@@ -1,0 +1,89 @@
+# quotecheck
+
+[![tests](https://github.com/adityatandon14/quotecheck/actions/workflows/test.yml/badge.svg)](https://github.com/adityatandon14/quotecheck/actions/workflows/test.yml)
+
+An AI reads a policy and tells you "a claim must be reported within 60 days", with a quote and a page number. The policy says 30.
+
+quotecheck compares every quote in an answer with the document, word by word. If a quote isn't really there, it says what's different. It doesn't use AI, so it gives the same result every time.
+
+## Try it
+
+```
+git clone https://github.com/adityatandon14/quotecheck && cd quotecheck
+python -m quotecheck example/answer.md --source example/policy.txt
+```
+
+```
+BAD  changed on page 1: a member must report a claim within 60 days of returning home
+       number: quote says "60", source says "30"
+       source: A member must report a claim within 30 days of returning home
+ok   found on page 1: the insurer shall not refuse a claim only because it was reported late
+       note: the sentence goes on "unless the delay made the loss"
+BAD  misleading cut on page 1: the insurer shall ... refuse a claim only because it was reported late
+       the part left out contains "not"
+       source: The insurer shall not refuse a claim only because it was reported late
+BAD  wrong page on page 2: Medical bills abroad are covered up to $250,000
+       answer says page 1, the quote is on page 2
+       source: Medical bills abroad are covered up to $250,000
+BAD  not in source: members may appeal to an independent reviewer free of charge
+
+5 quotes checked, 4 bad.
+```
+
+No dependencies for text files. PDFs need `pip install pypdf`. It exits with 1 if any quote is bad, so it can stop a build or a pipeline.
+
+## In your code
+
+Ask the model for a quote with every claim, then keep only the claims whose quote is real:
+
+```python
+from quotecheck import Source, check
+
+source = Source.from_file("policy.pdf")
+claims = [c for c in model_answer if check(c["quote"], source, page=c["page"]).ok]
+```
+
+## Why not just search the text, or use fuzzy matching?
+
+Both fail, in opposite directions. The test prints NIST's digital identity rules to PDF, takes real sentences, and alters them in ways that change the meaning. It also makes honest versions: curly quotes, parts of sentences, a harmless "...". All three methods see the same quotes.
+
+| False quotes let through | plain search | fuzzy 90% | quotecheck |
+|---|---|---|---|
+| changed a number | 0 of 32 | 32 of 32 | 0 of 32 |
+| dropped "not" | 0 of 76 | 76 of 76 | 0 of 76 |
+| added "not" | 0 of 200 | 200 of 200 | 0 of 200 |
+| swapped a key word | 0 of 200 | 199 of 200 | 0 of 200 |
+| joined two sentences | 0 of 200 | 2 of 200 | 0 of 200 |
+| hid "not" behind "..." | 0 of 64 | 64 of 64 | 0 of 64 |
+| **all** | **0 of 772** | **573 of 772** | **0 of 772** |
+
+| Honest quotes thrown out | plain search | fuzzy 90% | quotecheck |
+|---|---|---|---|
+| **all** | **726 of 1000** | **200 of 1000** | **2 of 1000** |
+
+Plain search breaks on PDF layout: a word split across two lines no longer matches. Fuzzy matching sees "SHALL" and "SHALL NOT" as almost the same sentence.
+
+These two documents weren't used while writing the code. On the first run, 1 of the 772 false quotes got through: it stopped one word before "not". quotecheck now catches that, and the table shows the result after the fix. `python bench/run.py` repeats it.
+
+## What counts as the same
+
+| Ignored | Kept |
+|---|---|
+| line breaks, and words split across lines | every digit, minus sign and decimal point |
+| capitals, curly quotes, punctuation | %, $, ₹, €, <, > |
+| page headers and footers | "not", "must", "may", "only" |
+| commas in big numbers | powers: 10² isn't 102 |
+
+A "..." is fine if it hides something harmless. If it hides a "not", the quote fails. If the sentence goes on with "unless" or "except", the quote passes with a warning.
+
+## What it can't do
+
+- It checks that a quote is real. It can't tell whether the quote supports the claim next to it.
+- It can't read scanned PDFs without text recognition.
+- The altered quotes were made by a script. Real AI mistakes may come in other shapes.
+- Tables and list labels can come out of a PDF in an odd order. Both honest quotes it threw out had a list label in the middle.
+- It's been tested on English only.
+
+The test documents are from [NIST SP 800-63-3](https://github.com/usnistgov/800-63-3), republished courtesy of the National Institute of Standards and Technology.
+
+Built with Claude Code. MIT licence.
