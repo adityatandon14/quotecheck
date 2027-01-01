@@ -84,3 +84,25 @@ def test_keeps_only_claims_that_pass(tmp_path, capsys):
 
 def test_an_empty_source_is_an_error_not_a_pass(tmp_path):
     (tmp_path / "scan.txt").write_text("  \n"); assert main([str(EXAMPLE / "answer.md"), "--source", str(tmp_path / "scan.txt")]) == 2
+
+
+def test_an_inch_mark_does_not_hide_the_quote_after_it(source):
+    r = check_answer('The 5" form is fine. It says "must report a claim within 60 days".', source)
+    assert [x.verdict for x in r] == ["changed"]
+
+
+@pytest.mark.parametrize("page, code", [(1, 0), ("1", 0), ("p. 1", 0), ("2", 1), ("unknown", 0), (None, 0)])
+def test_a_page_written_as_text_works(tmp_path, page, code):
+    (tmp_path / "a.json").write_text(json.dumps([{"quote": "must report a claim within 30 days", "page": page}]))
+    assert main([str(tmp_path / "a.json"), "--source", str(EXAMPLE / "policy.txt")]) == code
+
+
+@pytest.mark.parametrize("text", ["{bad", '{"claims": []}', '["just text"]'])
+def test_json_of_the_wrong_shape_is_a_clear_error(tmp_path, capsys, text):
+    (tmp_path / "a.json").write_text(text)
+    assert main([str(tmp_path / "a.json"), "--source", str(EXAMPLE / "policy.txt")]) == 2 and "quotecheck:" in capsys.readouterr().err
+
+
+def test_says_so_when_there_was_nothing_to_check(tmp_path, capsys):
+    (tmp_path / "a.md").write_text("No quotes here."); assert main([str(tmp_path / "a.md"), "--source", str(EXAMPLE / "policy.txt")]) == 0
+    assert "Nothing was checked" in capsys.readouterr().err

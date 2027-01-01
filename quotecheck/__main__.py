@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from . import Source, check, check_answer
-from .check import TOO_SHORT
+from .check import TOO_SHORT, page_number
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,7 +23,10 @@ def main(argv: list[str] | None = None) -> int:
     source, text, claims = Source.from_file(o.source), Path(o.answer).read_text(encoding="utf-8"), None
     if not source.words: print(f"quotecheck: {o.source} has no text in it. A scanned PDF needs text recognition first.", file=sys.stderr); return 2
     if o.answer.endswith(".json"):
-        claims = json.loads(text); results = [check(c.get("quote") or "", source, c.get("page")) for c in claims]
+        try: claims = json.loads(text)
+        except json.JSONDecodeError as e: print(f"quotecheck: {o.answer} isn't valid JSON: {e}", file=sys.stderr); return 2
+        if not isinstance(claims, list) or not all(isinstance(c, dict) for c in claims): print(f'quotecheck: {o.answer} must be a list like [{{"claim": ..., "quote": ..., "page": ...}}]', file=sys.stderr); return 2
+        results = [check(str(c.get("quote") or ""), source, page_number(c.get("page"))) for c in claims]
     else: results = check_answer(text, source)
     for r in results:
         print(f"{'ok  ' if r.ok else 'BAD '} {r.verdict}{f' on page {r.page}' if r.page else ''}: {r.quote}")
@@ -32,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
             if r.source_text: print(f"       source: {r.source_text}")
             if r.verdict == TOO_SHORT: print("       fewer than 4 words doesn't prove anything")
     bad = sum(not r.ok for r in results); print(f"\n{len(results)} {'quote' if len(results) == 1 else 'quotes'} checked, {bad} bad.")
+    if not results: print("Nothing was checked: the answer has no quotes of 4 words or more.", file=sys.stderr)
     if o.keep and claims is not None: Path(o.keep).write_text(json.dumps([c for c, r in zip(claims, results) if r.ok], indent=1, ensure_ascii=False))
     return int(bad > 0)
 

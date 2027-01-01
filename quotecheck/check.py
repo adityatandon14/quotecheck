@@ -122,9 +122,16 @@ def check(quote: str, source: Source, page: int | None = None, least: int = 4) -
     return Check(quote, MISSING)
 
 
-QUOTED = re.compile(r"[“\"]([^“”\"]{8,}?)[”\"](?:[^\S\n]*[\(\[,]?[^\S\n]*(?:on\s+|see\s+)?(?:p\.|pp\.|pg\.|page|pages)[^\S\n]*(\d+))?", re.I)
+# A straight quote opens only when no letter or digit comes before it, so 5" (inches) can't swallow the real quote after it.
+QUOTED = re.compile(r"(?:“|(?<!\w)\")([^“”\"]{8,}?)[”\"](?:[^\S\n]*[\(\[,]?[^\S\n]*(?:on\s+|see\s+)?(?:p\.|pp\.|pg\.|page|pages)[^\S\n]*(\d+))?", re.I)
 
 
 def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     """Checks every quotation in a piece of writing. Shorter ones are skipped: they're names for things, not evidence."""
     return [c for c in (check(m[1], source, int(m[2]) if m[2] else None, least) for m in QUOTED.finditer(answer)) if c.verdict != TOO_SHORT]
+
+
+def page_number(given) -> int | None:
+    """Models write a page as 3, "3" or "p. 3". Anything without a number counts as no page given."""
+    m = re.search(r"\d+", str(given)) if given is not None else None
+    return int(m[0]) if m else None
