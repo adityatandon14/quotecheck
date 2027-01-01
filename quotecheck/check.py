@@ -13,9 +13,14 @@ FOUND, SHORTENED, CUT, CHANGED, WRONG_PAGE, MISSING, TOO_SHORT = "found", "short
 GOOD = {FOUND, SHORTENED}
 NEGATIVE = set("no not never non none neither nor cannot without except unless excluding nothing nobody nowhere hardly rarely seldom barely scarcely".split())
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
-LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until"}      # the sentence goes on to say when it holds
+LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but"}      # the sentence goes on to say when it holds
+LIMIT_PAIRS = {("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long")}
+CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 BIGGER = set("hundred thousand million billion trillion lakh lakhs lac lacs crore crores % ‰".split())      # "$5" isn't "$5 million"
+MONEY, DASHES = set("$€£¥₹"), set("-–—‐‑−")
+SHORT_FORMS = set("eg ie etc mr mrs ms dr inc ltd co corp vs st no art sec fig cf al".split())      # a full stop after these doesn't end a sentence
 GAP = re.compile(r"\[\s*(?:\.\.\.|…)\s*\]|\.\s?\.\s?\.\.?|…|\[[^\]\w]*\]")
+SHOWS_STOP = re.compile(r"[^\W_][\"”’)\]]*[.!?]\s*(?:\[?\s*(?:\.\s?\.\s?\.|…))")      # "in writing. ... the insurer": the quote itself shows the sentence ended
 MAX_GAP = 80      # words an ellipsis may hide before it stops being the same passage
 
 
@@ -70,9 +75,27 @@ def _cut_at_not(source: Source, first: int, last: int) -> str | None:
     return None
 
 
-def _cut_number(source: Source, last: int) -> str | None:
-    """A quote or a piece of one that stops inside an amount: "$5" from "$5 million", or "30" from "30%"."""
+def _limit(source: Source, i: int) -> bool: return source.words[i].text in LIMITS or tuple(w.text for w in source.words[i:i + 2]) in LIMIT_PAIRS
+
+
+def _half_number(source: Source, first: int) -> str | None:
+    """A quote that starts inside an amount: "two hundred" from "one thousand two hundred", or "60 days" from "30 to 60 days"."""
     w = source.words
+    number = first + (w[first].text in MONEY)
+    if not first or number == len(w) or not w[number].text[0].isdigit(): return None
+    joined, before = source.text[w[first - 1].end:w[first].start].strip(), first - 1
+    if joined in DASHES and joined or not joined and w[before].text == "to" and before: before -= w[before].text == "to"
+    elif joined or w[before].text not in BIGGER - {"%", "‰"}: return None
+    return f'the number starts earlier: "{source.original(before, number)}"' if w[before].text[0].isdigit() or w[before].text in BIGGER else None
+
+
+def _cut_number(source: Source, last: int) -> str | None:
+    """A quote or a piece of one that stops inside an amount: "$5" from "$5 million", or "30" from "30%" or "30 to 60"."""
+    w = source.words
+    if last + 2 < len(w) and w[last].text[-1].isdigit():
+        joined = source.text[w[last].end:w[last + 1].start].strip(); to = last + 1 + (w[last + 1].text == "to")
+        end = to + (w[to].text in MONEY)
+        if (joined in DASHES and joined or not joined and to > last + 1) and end < len(w) and w[end].text[0].isdigit(): return f'the number goes on: "{source.original(last, end)}"'
     if last + 1 == len(w) or not w[last].text[-1].isdigit() or source.text[w[last].end:w[last + 1].start].strip(" \n\t-"): return None
     after = w[last + 1].text
     return f'the number goes on: "{source.original(last, last + 1)}"' if after in BIGGER or after[0] == "^" or "/" in after else None
@@ -112,10 +135,19 @@ def _before(source: Source, first: int) -> list[str]:
         begin = lead
         while begin and lead - begin < 15 and not re.search(r"[.;:!?]", source.text[w[begin - 1].end:w[begin].start]): begin -= 1
         if any(negative(x.text) or x.text.startswith(("exclu", "exempt")) for x in w[begin:lead + 1]): return [f'note: the list it comes from starts "{source.original(begin, lead)}"']
-    for i in range(first - 1, max(-1, first - 13), -1):                                # "No such" in "No such claim will be paid"
-        if i + 1 in source.bullets or re.search(r"[.,;:!?]", source.text[w[i].end:w[i + 1].start]): break
-        if negative(w[i].text): return [f'note: just before the quote it says "{source.original(i, first - 1)}"']
-    return []
+    clear = True                                                                       # no comma yet between here and the quote
+    for i in range(first - 1, max(-1, first - 40), -1):
+        between = source.text[w[i].end:w[i + 1].start]
+        if i + 1 in source.bullets or re.search(r"[.;:!?]", between): return _opens_with(source, i + 1, first)
+        aside = "," in between and w[i].text in ("not", "never")                       # "shall not, in any event, pay"
+        clear = clear and "," not in between
+        if first - i < 13 and (clear or aside) and negative(w[i].text): return [f'note: just before the quote it says "{source.original(i, first - 1)}"']      # "No such" in "No such claim will be paid"
+    return _opens_with(source, 0, first) if first < 40 else []
+
+
+def _opens_with(source: Source, start: int, first: int) -> list[str]:
+    """ "If you are over 65, we pay half": a quote of the second part should show the first."""
+    return [f'note: the sentence starts "{source.original(start, min(first - 1, start + 11))}"'] if start < first and source.words[start].text in CONDITIONS else []
 
 
 def _after(source: Source, last: int) -> list[str]:
@@ -123,7 +155,7 @@ def _after(source: Source, last: int) -> list[str]:
     if last + 1 in source.bullets: return []
     if last + 1 < len(w) and w[last + 1].text in ("not", "never") and "," in source.text[w[last].end:w[last + 1].start]:
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
-    if last + 1 < len(w) and w[last + 1].text in LIMITS and not re.search(r"[.;:!?]", source.text[w[last].end:w[last + 1].start]):
+    if last + 1 < len(w) and _limit(source, last + 1) and not re.search(r"[.;:!?]", source.text[w[last].end:w[last + 1].start]):
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     return []
 
@@ -162,14 +194,27 @@ def _pieces(quote: str) -> list[list[str]]:
     return [p for p in ([w.text for w in words(x)] for x in GAP.split(quote)) if p]
 
 
+def _joins_sentences(source: Source, a: int, b: int) -> bool:
+    """ "We will pay ... dental bills", when the source says "We will pay hospital bills. You must pay dental bills."
+    True if a sentence ends inside the gap and the quote picks up again in the middle of a later one. List items are fine."""
+    w = source.words
+    if any(i in source.labels or i in source.bullets for i in range(a + 1, b + 1)): return False
+    ends = [i for i in range(a, b) if re.match(r"\s?[\"”’)\]]*[.!?][\"”’)\]]*\s+[\"“‘(\[]*$", source.text[w[i].end:w[i + 1].start])
+            and source.text[w[i + 1].start].isupper() and w[i].text not in SHORT_FORMS and len(w[i].text) > 1]
+    return bool(ends) and ends[-1] != b - 1
+
+
 def _judge(quote: str, source: Source, first: int, ends: list[int]) -> Check:
     """The words are there. `ends` is the last word of the first piece, then the first and last word of each piece after it."""
     text, where = source.original(first, ends[-1]), source.page(first)
-    edge = _cut_at_not(source, first, ends[-1]) or next(filter(None, (_cut_number(source, e) for e in ends[::2])), None)
+    edge = (_cut_at_not(source, first, ends[-1]) or next(filter(None, (_cut_number(source, e) for e in ends[::2])), None)
+            or next(filter(None, (_half_number(source, s) for s in [first] + ends[1::2])), None))
     if edge: return Check(quote, CUT, where, text, [edge])
     hidden = [w.text for a, b in zip(ends[::2], ends[1::2]) for w in source.words[a + 1:b]]
     if lost := [w for w in hidden if negative(w)]: return Check(quote, CUT, where, text, [f'the part left out contains "{lost[0]}"'])
-    limits = [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1]
+    joins = [_joins_sentences(source, a, b) for a, b in zip(ends[::2], ends[1::2])]
+    if any(joins) and not SHOWS_STOP.search(quote): return Check(quote, CUT, where, text, ['the "..." joins parts of two different sentences'])
+    limits = [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1] or ['note: the "..." skips to a later sentence'] * any(joins)
     return Check(quote, FOUND if len(ends) == 1 else SHORTENED, where, text, limits + _condition(source, first, ends[-1]))
 
 
@@ -202,7 +247,7 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
         if _only_labels_left_out(wanted, actual, first, source) or len(pieces) == 1 and _same_letters(wanted, actual):
             text, where = source.original(first, last), source.page(first)
             if not on(first, last): return Check(quote, WRONG_PAGE, where, text, [_wrong_page(pages, where)])
-            if edge := _cut_at_not(source, first, last) or _cut_number(source, last): return Check(quote, CUT, where, text, [edge])
+            if edge := _cut_at_not(source, first, last) or _cut_number(source, last) or _half_number(source, first): return Check(quote, CUT, where, text, [edge])
             return Check(quote, FOUND, where, text, _condition(source, first, last))
         if diff := _differences(wanted, actual):
             return Check(quote, CHANGED, source.page(first), source.original(first, last), diff)

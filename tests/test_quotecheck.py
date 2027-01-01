@@ -217,7 +217,9 @@ def test_what_the_quote_leaves_out_of_its_sentence_is_a_note(quote, source, note
 
 
 def test_no_note_for_a_not_in_another_part_of_the_sentence():
-    assert check("the insurer may end the cover", Source("If the member does not pay, the insurer may end the cover.")).differences == []
+    notes = check("the insurer may end the cover", Source("If the member does not pay, the insurer may end the cover.")).differences
+    assert notes == ['note: the sentence starts "If the member does not pay"']      # the condition is shown, but nothing says "not" applies to the quote
+    assert check("the insurer may end the cover", Source("Where the member does not pay, the insurer may end the cover.")).differences == []
 
 
 def test_words_that_appear_twice_are_honest_if_one_place_is():
@@ -287,3 +289,45 @@ def test_harmless_differences_in_spelling_and_layout(said, written):
 @pytest.mark.parametrize("said, written", [("pay within 1-3 of the time", "pay within 1/3 of the time"), ("an area of 20 km here", "an area of 20 km² here"), ("a not able result was seen", "a notable result was seen"), ("pay 1 5 days after that", "pay 15 days after that")])
 def test_differences_that_change_the_meaning_still_fail(said, written):
     assert not check(said, Source(written)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("Interest of .5% per month is charged.", "Interest of 5% per month is charged"),
+    ("Report within one hundred and eighty days of the loss.", "eighty days of the loss"),
+    ("The limit is two hundred fifty thousand dollars per person.", "fifty thousand dollars per person"),
+    ("The limit is one thousand two hundred dollars per person.", "two hundred dollars per person"),
+    ("The insurer is rated A+ by the agency.", "The insurer is rated A by the agency"),
+    ("The waiting period is 30-60 days after joining.", "The waiting period is 30"),
+    ("The waiting period is 30 to 60 days after joining.", "60 days after joining"),
+    ("The excess is $5 to $10 for each visit.", "The excess is $5"),
+    ("The insurer will pay hospital bills. The member must pay dental bills.", "The insurer will pay ... dental bills"),
+    ("The insurer will pay hospital bills. The member must pay dental bills.", "The insurer will pay hospital bills ... must pay dental bills"),
+])
+def test_part_of_an_amount_or_two_sentences_joined_fails(text, quote): assert not check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("Report within one hundred and eighty days of the loss.", "Report within 180 days of the loss"),
+    ("Report within one hundred eighty (180) days of the loss.", "Report within 180 days of the loss"),
+    ("Report within one hundred and thirty-one days of the loss.", "Report within 131 days of the loss"),
+    ("It pays between one hundred and two hundred dollars a day.", "It pays between 100 and 200 dollars a day"),
+    ("Interest of 0.5% per month is charged.", "Interest of .5% per month is charged"),
+    ("The insurer shall pay: (a) Hospital bills. (b) Dental bills.", "The insurer shall pay ... dental bills"),
+    ("Claims must be in writing. They must be signed. The insurer may ask for proof.", "Claims must be in writing ... The insurer may ask for proof"),
+    ("Claims must be in writing. If they are late, the insurer may ask why.", "Claims must be in writing. ... the insurer may ask why"),
+    ("The insurer, e.g. Acme or its agent, may ask for proof.", "The insurer ... may ask for proof"),
+    ("See Mr. Smith in the claims office. The fee is small.", "See Mr. Smith in the claims office"),
+])
+def test_honest_numbers_and_gaps_pass(text, quote): assert check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote, note", [
+    ("The insurer shall not, in any event, pay for loss caused by war.", "pay for loss caused by war", "not, in any event"),
+    ("If the member is over 65, the insurer will pay half of the claim.", "the insurer will pay half of the claim", "If the member is over 65"),
+    ("Unless you tell us first, we will cover your stay abroad.", "we will cover your stay abroad", "Unless you tell us first"),
+    ("The insurer pays all medical costs other than dental care.", "The insurer pays all medical costs", "other than dental care"),
+    ("Cover applies to all family members but not to pets.", "Cover applies to all family members", "but not to pets"),
+    ("The insurer pays the full cost up to $500.", "The insurer pays the full cost", "up to $500"),
+])
+def test_more_dropped_conditions_are_shown(text, quote, note):
+    c = check(quote, Source(text)); assert c.ok and any(note in d for d in c.differences)

@@ -59,11 +59,11 @@ Both fail, in opposite directions. The test prints NIST's digital identity rules
 
 | Honest quotes thrown out | plain search | fuzzy 90% | quotecheck |
 |---|---|---|---|
-| **all** | **726 of 1000** | **200 of 1000** | **0 of 1000** |
+| **all** | **726 of 1000** | **200 of 1000** | **4 of 1000** |
 
 Plain search breaks on PDF layout: a word split across two lines no longer matches. Fuzzy matching sees "SHALL" and "SHALL NOT" as almost the same sentence.
 
-These two documents weren't used while writing the code. On the first run, 1 of the 772 false quotes got through: it stopped one word before "not". quotecheck now catches that, and the table shows the result after the fix. Two honest quotes were thrown out because they skipped a list label such as "a."; that's fixed too, so these documents are no longer unseen. `python bench/run.py` repeats it.
+These two documents weren't used while writing the code. On the first run, 1 of the 772 false quotes got through: it stopped one word before "not". quotecheck now catches that, and the table shows the result after the fix. Two honest quotes were thrown out because they skipped a list label such as "a."; that's fixed too, so these documents are no longer unseen. The four thrown out now are counted as honest by the script, but each uses "..." to join parts of two different sentences. quotecheck rejects that on purpose. `python bench/run.py` repeats it.
 
 ## What counts as the same
 
@@ -74,12 +74,12 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 | "can't", "cannot" and "can not" | |
 | "percent" and "%", "Rs" and "₹", "U.S." and "US", "and" and "&" | fractions: 1/3 isn't 1-3 |
 | "policy holder" and "policyholder" | |
-| "thirty", "30" and "thirty (30)" | |
+| "one hundred and eighty", "180" and "thirty (30)", "30" | a rating of A+ isn't an A |
 | a list label left out of a quote, such as (a) | |
 | page headers and footers | "not", "must", "may", "only" |
 | commas in big numbers | powers: 10² isn't 102 |
 
-A "..." is fine if it hides something harmless. If it hides a "not", the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. An item from a "We will not pay for:" or "Exclusions:" list passes with a warning that names the list. So does one that stops inside an amount, such as "$5" from "$5 million". If the sentence goes on with "unless", "only if" or "subject to", or has a "no" a few words earlier, the quote passes with a warning.
+A "..." is fine if it hides something harmless. If it hides a "not", or joins the start of one sentence to the middle of another, the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. An item from a "We will not pay for:" or "Exclusions:" list passes with a warning that names the list. A quote that stops inside an amount fails, such as "$5" from "$5 million" or "30" from "30 to 60". If the sentence starts with "if" or "unless", goes on with "only if", "up to" or "other than", or has a "no" a few words earlier, the quote passes with a warning.
 
 ## What it can't do
 
@@ -87,7 +87,7 @@ A "..." is fine if it hides something harmless. If it hides a "not", the quote f
 - It can't read scanned PDFs without text recognition.
 - The altered quotes were made by a script. Real AI mistakes may come in other shapes.
 - Tables can come out of a PDF in an odd order.
-- "180 days" and "one hundred and eighty days" count as different. Smaller numbers are fine: "thirty", "30" and "thirty (30)" are the same.
+- "1,500" and "one thousand five hundred" count as different. Numbers in words are read up to 999.
 - It's been tested on English only.
 
 The test documents are from [NIST SP 800-63-3](https://github.com/usnistgov/800-63-3), republished courtesy of the National Institute of Standards and Technology.

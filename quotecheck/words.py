@@ -12,10 +12,18 @@ from dataclasses import dataclass
 POWERS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
 DROP = dict.fromkeys(map(ord, "\u00ad\u200b\u200c\u200d\u2060\ufeff"))
 SAME = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "–": "-", "—": "-", "−": "-", "‐": "-", "‑": "-", "≤": "<=", "≥": ">="})
+_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBER = {w: str(n) for n, w in enumerate(_ONES)} | {t + o: str(n * 10 + i) for n, t in enumerate(_TENS, 2) for i, o in enumerate([""] + _ONES[1:10])}
+_TO_99 = rf"(?:(?:{'|'.join(_TENS)})(?:[-‐‑\s](?:{'|'.join(_ONES[1:10])})(?![^\W\d_]|[-‐‑][^\W\d_]))?|(?:{'|'.join(reversed(_ONES[1:]))}))"
+_HUNDREDS = rf"{_TO_99}[-‐‑\s]+hundred(?:(?:[-‐‑\s]+and)?[-‐‑\s]+{_TO_99}(?![^\W\d_])(?!\s+hundred))?"      # one hundred and eighty
 WORD = re.compile(
     r"(?P<power>[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)"
+    rf"|(?P<hundreds>(?<![^\W_])(?i:{_HUNDREDS})(?![^\W\d_]))"
+    r"|(?P<point>(?<![\w.])\.\d+)"                            # .5 is 0.5, not 5
     r"|(?P<fraction>(?<![\d/.,])\d{1,2}/\d{1,2}(?![\d/]))"
     r"|(?P<number>(?:(?<![\w)\]])[-−–])?\d+(?:[,.]\d+)*)"
+    r"|(?P<grade>(?<![\w.])[A-Z]{1,3}\+(?![\w+]))"            # a rating of A+ isn't an A
     r"|(?P<initials>(?<![\w.])[^\W\d_](?:\.[^\W\d_])+(?![^\W\d_]))"
     r"|(?P<word>[^\W\d_](?:[^\W\d_]|[\u00ad\u200b]|['’](?=[^\W\d_])|[-‐‑\u00ad](?:[ \t]*\n\s*)?(?=[^\W\d_]))*)"
     r"|(?P<sign><=|>=|[%‰$€£¥₹<>=±≤≥≠&])")
@@ -30,9 +38,6 @@ class Word:
 
 
 ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹", "&": "and"}
-_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
-_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
-NUMBER = {w: str(n) for n, w in enumerate(_ONES)} | {t + o: str(n * 10 + i) for n, t in enumerate(_TENS, 2) for i, o in enumerate([""] + _ONES[1:10])}
 
 
 def _negated(t: str) -> str | None:
@@ -47,6 +52,10 @@ def words(text: str) -> list[Word]:
         t = m[0]
         if m["power"]: t = "^" + t.translate(POWERS)
         elif m["fraction"]: pass
+        elif m["point"]: t = "0" + t
+        elif m["hundreds"]:
+            n, rest = re.split(r"hundred", re.sub(r"[-‐‑\s]+", "", t.casefold())); rest = re.sub(r"^and", "", rest)
+            t = str(int(NUMBER[n]) * 100 + int(NUMBER[rest] if rest else 0))
         elif m["number"]:
             t = t.translate(SAME); t = re.sub(r",(?=\d)", "", t) if re.fullmatch(r"-?\d{1,3}(?:,\d{2,3})+(?:\.\d+)?", t) else t
         else:
