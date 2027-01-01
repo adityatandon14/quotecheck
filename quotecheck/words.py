@@ -28,6 +28,9 @@ class Word:
 
 
 ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹"}
+_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBER = {w: str(n) for n, w in enumerate(_ONES)} | {t + o: str(n * 10 + i) for n, t in enumerate(_TENS, 2) for i, o in enumerate([""] + _ONES[1:10])}
 
 
 def _negated(t: str) -> str | None:
@@ -48,8 +51,10 @@ def words(text: str) -> list[Word]:
             if m["word"]: t = re.sub(r"-\s*", "", t)            # "well-known" and "well-\nknown" and "wellknown" are the same word
             if m["initials"]: t = t.replace(".", "")           # "U.S." and "US"
             if t == "cent" and out and out[-1].text == "per": out[-1] = Word("%", out[-1].start, m.end()); continue
-            t = ONE_SIGN.get(t, t)
+            t = NUMBER.get(t) or ONE_SIGN.get(t, t)
             if verb := _negated(t):                            # "can't", "cannot" and "can not" are all: can, not
                 out += [Word(verb, m.start(), m.end()), Word("not", m.start(), m.end())]; continue
+        if out and t == out[-1].text and t.isdigit() and text[out[-1].end:m.start()].strip() == "(" and text[out[-1].start:out[-1].end].isdigit() != m[0].isdigit():
+            out[-1] = Word(t, out[-1].start, m.end()); continue   # "thirty (30)" is one number, not two
         out.append(Word(t, m.start(), m.end()))
     return out

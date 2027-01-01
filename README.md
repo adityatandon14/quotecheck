@@ -73,11 +73,12 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 | capitals, curly quotes, punctuation | %, $, ₹, €, <, > |
 | "can't", "cannot" and "can not" | |
 | "percent" and "%", "Rs" and "₹", "U.S." and "US" | |
+| "thirty", "30" and "thirty (30)" | |
 | a list label left out of a quote, such as (a) | |
 | page headers and footers | "not", "must", "may", "only" |
 | commas in big numbers | powers: 10² isn't 102 |
 
-A "..." is fine if it hides something harmless. If it hides a "not", the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. If the sentence goes on with "unless" or "except", the quote passes with a warning.
+A "..." is fine if it hides something harmless. If it hides a "not", the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. So does one that stops inside an amount, such as "$5" from "$5 million". If the sentence goes on with "unless", "only if" or "subject to", or has a "no" a few words earlier, the quote passes with a warning.
 
 ## What it can't do
 
@@ -85,7 +86,7 @@ A "..." is fine if it hides something harmless. If it hides a "not", the quote f
 - It can't read scanned PDFs without text recognition.
 - The altered quotes were made by a script. Real AI mistakes may come in other shapes.
 - Tables can come out of a PDF in an odd order.
-- "30 days" and "thirty days" count as different.
+- "180 days" and "one hundred and eighty days" count as different. Smaller numbers are fine: "thirty", "30" and "thirty (30)" are the same.
 - It's been tested on English only.
 
 The test documents are from [NIST SP 800-63-3](https://github.com/usnistgov/800-63-3), republished courtesy of the National Institute of Standards and Technology.

@@ -29,6 +29,15 @@ def drop_repeats(pages: list[str], depth: int = 3) -> list[str]:
     return ["\n".join(x) for x in split]
 
 
+def read_text(path: str | Path) -> str:
+    """Text saved by an older Windows program isn't UTF-8. A file that isn't text at all is an error, not a source with odd words in it."""
+    data = Path(path).read_bytes()
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"): return data.decode("utf-16", errors="replace")
+    if b"\0" in data: raise ValueError(f"{path} isn't a text file. Save it as text or PDF first")
+    try: return data.decode("utf-8-sig")
+    except UnicodeDecodeError: return data.decode("cp1252", errors="replace")
+
+
 class Source:
     def __init__(self, pages: list[str] | str, name: str = "source"):
         self.name, self.pages = name, drop_repeats([pages] if isinstance(pages, str) else list(pages))
@@ -59,5 +68,6 @@ class Source:
         if path.suffix.lower() == ".pdf":
             try: from pypdf import PdfReader
             except ImportError: raise SystemExit("Reading PDFs needs pypdf: pip install pypdf")
-            return cls([p.extract_text() or "" for p in PdfReader(path).pages], path.name)
-        return cls(path.read_text(encoding="utf-8").split("\f"), path.name)
+            try: return cls([p.extract_text() or "" for p in PdfReader(path).pages], path.name)
+            except Exception as e: raise ValueError(f"can't read {path}. It may be damaged or locked with a password ({e})") from e
+        return cls(read_text(path).split("\f"), path.name)

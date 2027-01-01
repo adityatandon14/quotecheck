@@ -11,8 +11,10 @@ from .words import words
 
 FOUND, SHORTENED, CUT, CHANGED, WRONG_PAGE, MISSING, TOO_SHORT = "found", "shortened", "misleading cut", "changed", "wrong page", "not in source", "too short"
 GOOD = {FOUND, SHORTENED}
-NEGATIVE = set("no not never none neither nor cannot without except unless excluding nothing nobody nowhere hardly rarely seldom barely scarcely".split())
+NEGATIVE = set("no not never non none neither nor cannot without except unless excluding nothing nobody nowhere hardly rarely seldom barely scarcely".split())
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
+LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until"}      # the sentence goes on to say when it holds
+BIGGER = set("hundred thousand million billion trillion lakh lakhs lac lacs crore crores % ‰".split())      # "$5" isn't "$5 million"
 GAP = re.compile(r"\[\s*(?:\.\.\.|…)\s*\]|\.\s?\.\s?\.\.?|…|\[[^\]\w]*\]")
 MAX_GAP = 80      # words an ellipsis may hide before it stops being the same passage
 
@@ -68,6 +70,14 @@ def _cut_at_not(source: Source, first: int, last: int) -> str | None:
     return None
 
 
+def _cut_number(source: Source, last: int) -> str | None:
+    """A quote or a piece of one that stops inside an amount: "$5" from "$5 million", or "30" from "30%"."""
+    w = source.words
+    if last + 1 == len(w) or not w[last].text[-1].isdigit() or source.text[w[last].end:w[last + 1].start].strip(" \n\t-"): return None
+    after = w[last + 1].text
+    return f'the number goes on: "{source.original(last, last + 1)}"' if after in BIGGER or after[0] == "^" or "⁄" in after else None
+
+
 def _list_start(source: Source, first: int) -> int | None:
     """For a quote that starts at a list item, the last word before the list: "not" in "The insurer shall not: (a) ... (b) ..."."""
     kind = lambda t: "1" if t.isdigit() else "i" if set(t) <= set("ivx") else "a"
@@ -81,15 +91,27 @@ def _list_start(source: Source, first: int) -> int | None:
 
 def _condition(source: Source, first: int, last: int) -> list[str]:
     """The quote is real, but its sentence says something more that the reader should see."""
+    return _before(source, first) + _after(source, last)
+
+
+def _before(source: Source, first: int) -> list[str]:
     w = source.words
     lead = _list_start(source, first)
     if lead is not None:
         begin = lead
         while begin and lead - begin < 15 and not re.search(r"[.;:!?]", source.text[w[begin - 1].end:w[begin].start]): begin -= 1
         if any(negative(x.text) for x in w[begin:lead + 1]): return [f'note: the list it comes from starts "{source.original(begin, lead)}"']
+    for i in range(first - 1, max(-1, first - 13), -1):                                # "No such" in "No such claim will be paid"
+        if re.search(r"[.,;:!?]", source.text[w[i].end:w[i + 1].start]): break
+        if negative(w[i].text): return [f'note: just before the quote it says "{source.original(i, first - 1)}"']
+    return []
+
+
+def _after(source: Source, last: int) -> list[str]:
+    w = source.words
     if last + 1 < len(w) and w[last + 1].text in ("not", "never") and "," in source.text[w[last].end:w[last + 1].start]:
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
-    if last + 1 < len(w) and w[last + 1].text in ("unless", "except", "provided", "if") and not re.search(r"[.;:!?]", source.text[w[last].end:w[last + 1].start]):
+    if last + 1 < len(w) and w[last + 1].text in LIMITS and not re.search(r"[.;:!?]", source.text[w[last].end:w[last + 1].start]):
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     return []
 
@@ -120,6 +142,17 @@ def _pieces(quote: str) -> list[list[str]]:
     return [p for p in ([w.text for w in words(x)] for x in GAP.split(quote)) if p]
 
 
+def _judge(quote: str, source: Source, first: int, ends: list[int]) -> Check:
+    """The words are there. `ends` is the last word of the first piece, then the first and last word of each piece after it."""
+    text, where = source.original(first, ends[-1]), source.page(first)
+    edge = _cut_at_not(source, first, ends[-1]) or next(filter(None, (_cut_number(source, e) for e in ends[::2])), None)
+    if edge: return Check(quote, CUT, where, text, [edge])
+    hidden = [w.text for a, b in zip(ends[::2], ends[1::2]) for w in source.words[a + 1:b]]
+    if lost := [w for w in hidden if negative(w)]: return Check(quote, CUT, where, text, [f'the part left out contains "{lost[0]}"'])
+    limits = [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1]
+    return Check(quote, FOUND if len(ends) == 1 else SHORTENED, where, text, limits + _condition(source, first, ends[-1]))
+
+
 def check(quote: str, source: Source, page: int | str | tuple[int, int] | None = None, least: int = 4) -> Check:
     """`page` is the page the answer claims, if it gives one: 3, "p. 3", "3-4" or (3, 4). `least` is the fewest words that count as evidence."""
     page = page if isinstance(page, tuple) else page_number(page)
@@ -137,14 +170,11 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
         at = source.find(pieces[0], at + 1)
     if matches:
         on_page = [m for m in matches if on(m[0], m[1][-1])]
-        first, ends = (on_page or matches)[0]; text = source.original(first, ends[-1]); where = source.page(first)
-        if not on_page: return Check(quote, WRONG_PAGE, where, text, [_wrong_page(pages, where)])
-        if edge := _cut_at_not(source, first, ends[-1]): return Check(quote, CUT, where, text, [edge])
-        if len(pieces) == 1: return Check(quote, FOUND, where, text, _condition(source, first, ends[-1]))
-        hidden = [w for a, b in zip(ends[::2], ends[1::2]) for w in source.words[a + 1:b]]
-        lost = [w.text for w in hidden if negative(w.text)]
-        if lost: return Check(quote, CUT, where, text, [f'the part left out contains "{lost[0]}"'])
-        return Check(quote, SHORTENED, where, text, _condition(source, first, ends[-1]))
+        if not on_page:
+            first, ends = matches[0]; where = source.page(first)
+            return Check(quote, WRONG_PAGE, where, source.original(first, ends[-1]), [_wrong_page(pages, where)])
+        # The same words can be there twice, once after "not" and once on their own. The quote is honest if any one place is.
+        return min((_judge(quote, source, first, ends) for first, ends in on_page), key=lambda c: (not c.ok, len(c.differences)))
     wanted = [w for p in pieces for w in p]
     if near := _closest(wanted, source):
         first, last, _ = near
@@ -152,7 +182,7 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
         if _only_labels_left_out(wanted, actual, first, source):
             text, where = source.original(first, last), source.page(first)
             if not on(first, last): return Check(quote, WRONG_PAGE, where, text, [_wrong_page(pages, where)])
-            if edge := _cut_at_not(source, first, last): return Check(quote, CUT, where, text, [edge])
+            if edge := _cut_at_not(source, first, last) or _cut_number(source, last): return Check(quote, CUT, where, text, [edge])
             return Check(quote, FOUND, where, text, _condition(source, first, last))
         if diff := _differences(wanted, actual):
             return Check(quote, CHANGED, source.page(first), source.original(first, last), diff)
@@ -160,20 +190,28 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
 
 
 # A straight quote opens only when no letter or digit comes before it, so 5" (inches) can't swallow the real quote after it.
-PAGES = r"(?:p\.|pp\.|pg\.|pages?)\s*(?P<page>\d+(?:\s*(?:[-–—]|and|&)\s*\d+)?)"
-AFTER = rf"(?:[^\S\n]*[\(\[,]?[^\S\n]*(?:on\s+|see\s+)?{PAGES})?"
+PAGES = r"(?<![a-z])(?:p\.|pp\.|pg\.|pages?)\s*(?P<page>\d+(?:\s*(?:[-–—]|and|&)\s*\d+)?)"
+AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:,?[^\S\n]*(?:on\s+|see\s+)?|[\(\[][^()\[\]\n\"“‘]{{0,60}}?){PAGES})?"      # (page 3), or (policy.pdf, page 3)
+BEFORE = re.compile(rf"{PAGES}\s*(?::|says|states|reads)[\s*_]*$", re.I)
+CURLY = re.compile(rf"“(?P<text>[^“”]{{8,}}?)”{AFTER}", re.I)      # may have straight quotes inside
 QUOTED = re.compile(rf"(?:[“«]|(?<!\w)\")(?P<text>[^“”«»\"]{{8,}}?)[”»\"]{AFTER}", re.I)
 SINGLE = re.compile(rf"(?:‘|(?<!\w)')(?=\S)(?P<text>(?:[^'‘’\n]|(?<=\w)['’](?=\w)){{8,}}?)['’](?!\w){AFTER}", re.I)      # the ' in "insurer's" doesn't end it
 
 
 def _quotations(text: str) -> list[re.Match]:
-    double = list(QUOTED.finditer(text))
-    return double + [m for m in SINGLE.finditer(text) if not any(m.start() < d.end() and d.start() < m.end() for d in double)]
+    out = []
+    for kind in (CURLY, QUOTED, SINGLE): out += [m for m in kind.finditer(text) if not any(m.start() < d.end() and d.start() < m.end() for d in out)]
+    return out
+
+
+def _page_of(m: re.Match) -> int | tuple[int, int] | None:
+    before = None if m["page"] else BEFORE.search(m.string, max(0, m.start() - 40), m.start())
+    return page_number(m["page"] or (before and before["page"]))
 
 
 def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     """Checks every quotation in a piece of writing. Shorter ones are skipped: they're names for things, not evidence."""
-    found = [(m.start(), m["text"], page_number(m["page"])) for m in _quotations(answer)] + list(_block_quotes(answer, least))
+    found = [(m.start(), m["text"], _page_of(m)) for m in _quotations(answer)] + list(_block_quotes(answer, least))
     return [c for c in (check(q, source, page, least) for _, q, page in sorted(found, key=lambda x: x[0])) if c.verdict != TOO_SHORT]
 
 

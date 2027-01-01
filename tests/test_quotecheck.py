@@ -189,3 +189,75 @@ def test_an_item_from_a_shall_not_list_is_a_misleading_cut():
     assert check("raise the premium mid-year", LIST).verdict == "misleading cut"
     assert check("keep records for two years", LIST).verdict == "found"
     assert check("The insurer shall not refuse a claim for lateness", LIST).ok
+
+
+@pytest.mark.parametrize("quote, source", [
+    ("Cover is limited to $5", "Cover is limited to $5 million per year."), ("The rate of tax is 30", "The rate of tax is 30% of income."),
+    ("Cover is up to Rs 5 ... for a family", "Cover is up to Rs 5 lakh for a family."), ("refundable once the cover starts", "The fee is non–refundable once the cover starts."),
+])
+def test_a_quote_that_stops_inside_an_amount_is_a_misleading_cut(quote, source):
+    assert check(quote, Source(source)).verdict == "misleading cut"
+
+
+def test_an_amount_quoted_whole_is_fine():
+    s = Source("Cover is limited to $5 million per year. The rate of tax is 30% of income. Report it within 30 days.")
+    assert check("Cover is limited to $5 million", s).ok and check("The rate of tax is 30%", s).ok and check("Report it within 30", s).ok
+
+
+@pytest.mark.parametrize("quote, source, note", [
+    ("claim will be paid after March", "No such claim will be paid after March.", "No such"),
+    ("refuse a claim reported late", "The insurer will not in any event refuse a claim reported late.", "not in any event"),
+    ("The insurer will pay the claim", "The insurer will pay the claim only if it is reported in time.", "only if"),
+    ("The insurer will pay the claim", "The insurer will pay the claim subject to Schedule 2.", "subject to"),
+    ("The insurer may ... pay a claim twice", "The insurer may, only in rare cases, pay a claim twice.", "only"),
+])
+def test_what_the_quote_leaves_out_of_its_sentence_is_a_note(quote, source, note):
+    r = check(quote, Source(source))
+    assert r.ok and len(r.differences) == 1 and note in r.differences[0]
+
+
+def test_no_note_for_a_not_in_another_part_of_the_sentence():
+    assert check("the insurer may end the cover", Source("If the member does not pay, the insurer may end the cover.")).differences == []
+
+
+def test_words_that_appear_twice_are_honest_if_one_place_is():
+    s = Source("We do not pay a claim for theft abroad. In Europe we pay a claim for theft abroad.")
+    assert check("pay a claim for theft abroad", s).ok
+    assert not check("pay a claim for theft abroad", Source("We do not pay a claim for theft abroad.")).ok
+
+
+@pytest.mark.parametrize("said", ["thirty days", "30 days", "thirty (30) days", "30 (thirty) days"])
+@pytest.mark.parametrize("written", ["thirty days", "30 days", "thirty (30) days"])
+def test_numbers_in_words_and_digits_are_the_same(said, written):
+    s = Source(f"Report the claim within {written} of the event.")
+    assert check(f"Report the claim within {said} of the event", s).ok
+    assert check("Report the claim within sixty days of the event", s).differences == ['number: quote says "60", source says "30"']
+
+
+def test_hyphenated_numbers_and_a_number_that_contradicts_itself():
+    assert check("Pay in 25 days from now", Source("Pay in twenty-five days from now.")).ok
+    assert not check("Pay in thirty days from now", Source("Pay in thirty (60) days from now.")).ok
+
+
+@pytest.mark.parametrize("answer", [
+    'It says "a claim within 30 days" (policy.pdf, page 2).', 'It says "a claim within 30 days" [Section 4, p. 2].',
+    'It says **"a claim within 30 days"** (page 2).', 'On page 2: "a claim within 30 days".', 'Page 2 says "a claim within 30 days".'])
+def test_the_page_is_read_however_it_is_written(answer):
+    s = Source(["Report a claim within 30 days.", "Nothing else is here."])
+    assert check_answer(answer, s)[0].verdict == "wrong page" and check_answer(answer.replace("age 2", "age 1").replace("p. 2", "p. 1"), s)[0].ok
+
+
+def test_a_page_in_the_next_sentence_belongs_to_the_next_quote():
+    s = Source(["Report a claim within 30 days.", "Keep records for five years after closing."])
+    assert all(r.ok for r in check_answer('It says "a claim within 30 days". Page 2 says "Keep records for five years".', s))
+
+
+def test_straight_quotes_inside_curly_ones_do_not_hide_the_quote(source):
+    assert [r.verdict for r in check_answer('It says “A "plan member" must report a claim within 60 days”.', source)] == ["changed"]
+
+
+def test_files_that_are_not_utf8(tmp_path, capsys):
+    (tmp_path / "old.txt").write_bytes("The insurer’s duty is to pay within 30 days.".encode("cp1252")); assert check("insurer's duty is to pay", Source.from_file(tmp_path / "old.txt")).ok
+    (tmp_path / "a.json").write_bytes(b'\xef\xbb\xbf[{"quote": "must report a claim within 30 days"}]'); assert main([str(tmp_path / "a.json"), "--source", str(EXAMPLE / "policy.txt")]) == 0
+    (tmp_path / "word.docx").write_bytes(b"PK\x03\x04\x00\x00"); (tmp_path / "bad.pdf").write_bytes(b"junk")
+    for name in ("word.docx", "bad.pdf"): assert main([str(EXAMPLE / "answer.md"), "--source", str(tmp_path / name)]) == 2 and name in capsys.readouterr().err
