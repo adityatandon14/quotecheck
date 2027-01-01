@@ -14,10 +14,12 @@ DROP = dict.fromkeys(map(ord, "\u00ad\u200b\u200c\u200d\u2060\ufeff"))
 SAME = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "–": "-", "—": "-", "−": "-", "‐": "-", "‑": "-", "≤": "<=", "≥": ">="})
 WORD = re.compile(
     r"(?P<power>[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)"
+    r"|(?P<fraction>(?<![\d/.,])\d{1,2}/\d{1,2}(?![\d/]))"
     r"|(?P<number>(?:(?<![\w)\]])[-−–])?\d+(?:[,.]\d+)*)"
     r"|(?P<initials>(?<![\w.])[^\W\d_](?:\.[^\W\d_])+(?![^\W\d_]))"
     r"|(?P<word>[^\W\d_](?:[^\W\d_]|[\u00ad\u200b]|['’](?=[^\W\d_])|[-‐‑\u00ad](?:[ \t]*\n\s*)?(?=[^\W\d_]))*)"
-    r"|(?P<sign><=|>=|[%‰$€£¥₹<>=±≤≥≠])")
+    r"|(?P<sign><=|>=|[%‰$€£¥₹<>=±≤≥≠&])")
+FOOTNOTE = re.compile(r"(?<=[^\W\d_⁰¹²³⁴⁵⁶⁷⁸⁹]{4})(?<!metre)(?<!metres)(?<!meter)(?<!meters)(?<!inch)(?<!inches)(?<!feet)(?<!mile)(?<!miles)[⁰¹²³⁴⁵⁶⁷⁸⁹]+$")      # days² is a footnote, km² isn't
 
 
 @dataclass(frozen=True)
@@ -27,7 +29,7 @@ class Word:
     end: int
 
 
-ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹"}
+ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹", "&": "and"}
 _ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 _TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 NUMBER = {w: str(n) for n, w in enumerate(_ONES)} | {t + o: str(n * 10 + i) for n, t in enumerate(_TENS, 2) for i, o in enumerate([""] + _ONES[1:10])}
@@ -44,10 +46,11 @@ def words(text: str) -> list[Word]:
     for m in WORD.finditer(text):
         t = m[0]
         if m["power"]: t = "^" + t.translate(POWERS)
+        elif m["fraction"]: pass
         elif m["number"]:
             t = t.translate(SAME); t = re.sub(r",(?=\d)", "", t) if re.fullmatch(r"-?\d{1,3}(?:,\d{2,3})+(?:\.\d+)?", t) else t
         else:
-            t = unicodedata.normalize("NFKC", t.translate(DROP)).translate(SAME).casefold()
+            t = unicodedata.normalize("NFKC", FOOTNOTE.sub("", t.translate(DROP))).replace("⁄", "/").translate(SAME).casefold()      # ½ becomes 1/2
             if m["word"]: t = re.sub(r"-\s*", "", t)            # "well-known" and "well-\nknown" and "wellknown" are the same word
             if m["initials"]: t = t.replace(".", "")           # "U.S." and "US"
             if t == "cent" and out and out[-1].text == "per": out[-1] = Word("%", out[-1].start, m.end()); continue

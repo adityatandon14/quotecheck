@@ -11,6 +11,8 @@ from .words import words
 _L = r"([a-z]|[ivx]{1,5}|\d{1,2})"
 LABEL = re.compile(rf"(?:(?<=[;:.,])|(?<=\band)|(?<=\bor))(?:\s+\({_L}\)|[ \t]*\n\s*{_L}[.)])(?=\s)", re.I)      # (a), (iv), 2. at the start of a list item
 
+BULLET = re.compile(r"^[ \t]*(?:[•▪●◦‣⁃∙·○■□➢➤\uf0b7\uf0a7]|[-–—*](?=\s))[ \t]*(?=\S)", re.M)      # the same, for lists without letters or numbers
+
 
 def _shape(line: str) -> str: return re.sub(r"\d+", "#", line.strip().casefold())
 
@@ -47,6 +49,8 @@ class Source:
         self.words = words(self.text)
         at = {m.start(m.lastindex) for m in LABEL.finditer(self.text)}
         self.labels = {i for i, w in enumerate(self.words) if w.start in at}
+        begins = {m.end() for m in BULLET.finditer(self.text)}
+        self.bullets = {i for i, w in enumerate(self.words) if begins & {w.start, w.start - 1}}      # an item can open with a quote mark
         self.line = "\x1f" + "\x1f".join(w.text for w in self.words) + "\x1f"
         self._at, at = [], 0
         for w in self.words: self._at.append(at); at += len(w.text) + 1

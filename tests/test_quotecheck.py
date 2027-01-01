@@ -261,3 +261,29 @@ def test_files_that_are_not_utf8(tmp_path, capsys):
     (tmp_path / "a.json").write_bytes(b'\xef\xbb\xbf[{"quote": "must report a claim within 30 days"}]'); assert main([str(tmp_path / "a.json"), "--source", str(EXAMPLE / "policy.txt")]) == 0
     (tmp_path / "word.docx").write_bytes(b"PK\x03\x04\x00\x00"); (tmp_path / "bad.pdf").write_bytes(b"junk")
     for name in ("word.docx", "bad.pdf"): assert main([str(EXAMPLE / "answer.md"), "--source", str(tmp_path / name)]) == 2 and name in capsys.readouterr().err
+
+
+BULLETS = Source("We will not pay for:\n• war or invasion\n• theft from unlocked\n  cars at night\nWhat we will pay for\n• theft from a locked garage\n• medical costs while abroad\nThe insurer shall not:\n- refuse a claim for lateness\n- raise the premium mid-year\nExclusions:\n* damage caused by pets indoors")
+
+
+@pytest.mark.parametrize("quote, verdict, note", [
+    ("theft from unlocked cars at night", "found", "We will not pay for"), ("damage caused by pets indoors", "found", "Exclusions"),
+    ("theft from a locked garage", "found", ""), ("medical costs while abroad", "found", ""), ("raise the premium mid-year", "misleading cut", "shall not")])
+def test_an_item_from_a_bullet_list_keeps_its_heading(quote, verdict, note):
+    r = check(quote, BULLETS); assert r.verdict == verdict and (note in r.differences[0] if note else not r.differences)
+
+
+def test_one_bullet_does_not_colour_the_next():
+    s = Source("Your options\n• no claims were made this year\n• cancel the cover by post\n• not available to new members")
+    r = check("cancel the cover by post", s); assert r.ok and not r.differences
+
+
+@pytest.mark.parametrize("said, written", [("the policyholder must pay", "the policy holder must pay"), ("the policy holder must pay", "the policy-holder must pay"), ("the three at- tributes of a plan", "the three attributes of a plan"),
+                                           ("the company and its agents", "the company & its agents"), ("paid within 30 days of receipt", "paid within 30 days² of receipt"), ("charged at 1/2 the base rate", "charged at ½ the base rate")])
+def test_harmless_differences_in_spelling_and_layout(said, written):
+    assert check(said, Source(written)).ok
+
+
+@pytest.mark.parametrize("said, written", [("pay within 1-3 of the time", "pay within 1/3 of the time"), ("an area of 20 km here", "an area of 20 km² here"), ("a not able result was seen", "a notable result was seen"), ("pay 1 5 days after that", "pay 15 days after that")])
+def test_differences_that_change_the_meaning_still_fail(said, written):
+    assert not check(said, Source(written)).ok

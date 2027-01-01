@@ -62,7 +62,7 @@ def _closest(wanted: list[str], source: Source) -> tuple[int, int, list] | None:
 def _cut_at_not(source: Source, first: int, last: int) -> str | None:
     """A quote that starts right after "not", or stops right before it, says the opposite of its sentence."""
     w = source.words
-    same_sentence = lambda a, b, ends=".;:!?": not re.search(f"[{ends}]", source.text[w[a].end:w[b].start])
+    same_sentence = lambda a, b, ends=".;:!?": b not in source.bullets and not re.search(f"[{ends}]", source.text[w[a].end:w[b].start])
     if first and negative(w[first - 1].text) and same_sentence(first - 1, first, ".;!?" if w[first - 1].text in ("not", "never") else ".;:!?"): return f'the word just before the quote is "{w[first - 1].text}"'
     lead = _list_start(source, first)
     if lead is not None and w[lead].text in ("not", "never"): return f'the list it comes from starts "{source.original(max(0, lead - 3), lead)}"'
@@ -75,17 +75,28 @@ def _cut_number(source: Source, last: int) -> str | None:
     w = source.words
     if last + 1 == len(w) or not w[last].text[-1].isdigit() or source.text[w[last].end:w[last + 1].start].strip(" \n\t-"): return None
     after = w[last + 1].text
-    return f'the number goes on: "{source.original(last, last + 1)}"' if after in BIGGER or after[0] == "^" or "⁄" in after else None
+    return f'the number goes on: "{source.original(last, last + 1)}"' if after in BIGGER or after[0] == "^" or "/" in after else None
 
 
 def _list_start(source: Source, first: int) -> int | None:
     """For a quote that starts at a list item, the last word before the list: "not" in "The insurer shall not: (a) ... (b) ..."."""
     kind = lambda t: "1" if t.isdigit() else "i" if set(t) <= set("ivx") else "a"
     w = source.words
+    if first in source.bullets: return _bullets_start(source, first)
     if first - 1 not in source.labels: return None
     want = kind(w[first - 1].text)
     for i in range(first - 1, max(0, first - 400), -1):
         if i in source.labels and w[i].text == want and ":" in source.text[w[i - 1].end:w[i].start]: return i - 1
+    return None
+
+
+def _bullets_start(source: Source, first: int) -> int | None:
+    """The same for bullet points. A line that starts with a capital and has no bullet is a new heading, so the list ends there."""
+    w = source.words
+    for i in range(first, max(0, first - 400), -1):
+        between = source.text[w[i - 1].end:w[i].start]
+        if i in source.bullets and ":" in between: return i - 1
+        if i not in source.bullets and "\n" in between and source.text[w[i].start].isupper(): return None
     return None
 
 
@@ -100,15 +111,16 @@ def _before(source: Source, first: int) -> list[str]:
     if lead is not None:
         begin = lead
         while begin and lead - begin < 15 and not re.search(r"[.;:!?]", source.text[w[begin - 1].end:w[begin].start]): begin -= 1
-        if any(negative(x.text) for x in w[begin:lead + 1]): return [f'note: the list it comes from starts "{source.original(begin, lead)}"']
+        if any(negative(x.text) or x.text.startswith(("exclu", "exempt")) for x in w[begin:lead + 1]): return [f'note: the list it comes from starts "{source.original(begin, lead)}"']
     for i in range(first - 1, max(-1, first - 13), -1):                                # "No such" in "No such claim will be paid"
-        if re.search(r"[.,;:!?]", source.text[w[i].end:w[i + 1].start]): break
+        if i + 1 in source.bullets or re.search(r"[.,;:!?]", source.text[w[i].end:w[i + 1].start]): break
         if negative(w[i].text): return [f'note: just before the quote it says "{source.original(i, first - 1)}"']
     return []
 
 
 def _after(source: Source, last: int) -> list[str]:
     w = source.words
+    if last + 1 in source.bullets: return []
     if last + 1 < len(w) and w[last + 1].text in ("not", "never") and "," in source.text[w[last].end:w[last + 1].start]:
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     if last + 1 < len(w) and w[last + 1].text in LIMITS and not re.search(r"[.;:!?]", source.text[w[last].end:w[last + 1].start]):
@@ -131,6 +143,14 @@ def _differences(wanted: list[str], actual: list[str]) -> list[str]:
 def _only_labels_left_out(wanted: list[str], actual: list[str], first: int, source: Source) -> bool:
     """True when the quote is the source word for word, apart from list labels such as (a)."""
     return [w for i, w in enumerate(actual, first) if i not in source.labels] == wanted
+
+
+def _same_letters(wanted: list[str], actual: list[str]) -> bool:
+    """True when only the spaces differ: "policy holder" and "policyholder", or "at- tributes" copied from a PDF. Numbers and words like "not" must match as they are."""
+    for tag, a, b, c, d in SequenceMatcher(None, wanted, actual, autojunk=False).get_opcodes():
+        q, s = wanted[a:b], actual[c:d]
+        if tag != "equal" and ("".join(q) != "".join(s) or any(not x.isalpha() or negative(x) or x in STRENGTH for x in q + s)): return False
+    return True
 
 
 def _wrong_page(pages: tuple, where: int) -> str:
@@ -179,7 +199,7 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
     if near := _closest(wanted, source):
         first, last, _ = near
         actual = [w.text for w in source.words[first:last + 1]]
-        if _only_labels_left_out(wanted, actual, first, source):
+        if _only_labels_left_out(wanted, actual, first, source) or len(pieces) == 1 and _same_letters(wanted, actual):
             text, where = source.original(first, last), source.page(first)
             if not on(first, last): return Check(quote, WRONG_PAGE, where, text, [_wrong_page(pages, where)])
             if edge := _cut_at_not(source, first, last) or _cut_number(source, last): return Check(quote, CUT, where, text, [edge])

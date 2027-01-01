@@ -72,13 +72,14 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 | line breaks, and words split across lines | every digit, minus sign and decimal point |
 | capitals, curly quotes, punctuation | %, $, ₹, €, <, > |
 | "can't", "cannot" and "can not" | |
-| "percent" and "%", "Rs" and "₹", "U.S." and "US" | |
+| "percent" and "%", "Rs" and "₹", "U.S." and "US", "and" and "&" | fractions: 1/3 isn't 1-3 |
+| "policy holder" and "policyholder" | |
 | "thirty", "30" and "thirty (30)" | |
 | a list label left out of a quote, such as (a) | |
 | page headers and footers | "not", "must", "may", "only" |
 | commas in big numbers | powers: 10² isn't 102 |
 
-A "..." is fine if it hides something harmless. If it hides a "not", the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. So does one that stops inside an amount, such as "$5" from "$5 million". If the sentence goes on with "unless", "only if" or "subject to", or has a "no" a few words earlier, the quote passes with a warning.
+A "..." is fine if it hides something harmless. If it hides a "not", the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. An item from a "We will not pay for:" or "Exclusions:" list passes with a warning that names the list. So does one that stops inside an amount, such as "$5" from "$5 million". If the sentence goes on with "unless", "only if" or "subject to", or has a "no" a few words earlier, the quote passes with a warning.
 
 ## What it can't do
 
