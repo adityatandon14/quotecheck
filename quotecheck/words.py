@@ -15,6 +15,7 @@ SAME = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "–": "-", "—": "-",
 WORD = re.compile(
     r"(?P<power>[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)"
     r"|(?P<number>(?:(?<![\w)\]])[-−–])?\d+(?:[,.]\d+)*)"
+    r"|(?P<initials>(?<![\w.])[^\W\d_](?:\.[^\W\d_])+(?![^\W\d_]))"
     r"|(?P<word>[^\W\d_](?:[^\W\d_]|[\u00ad\u200b]|['’](?=[^\W\d_])|[-‐‑\u00ad](?:[ \t]*\n\s*)?(?=[^\W\d_]))*)"
     r"|(?P<sign><=|>=|[%‰$€£¥₹<>=±≤≥≠])")
 
@@ -24,6 +25,9 @@ class Word:
     text: str
     start: int
     end: int
+
+
+ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹"}
 
 
 def _negated(t: str) -> str | None:
@@ -42,6 +46,9 @@ def words(text: str) -> list[Word]:
         else:
             t = unicodedata.normalize("NFKC", t.translate(DROP)).translate(SAME).casefold()
             if m["word"]: t = re.sub(r"-\s*", "", t)            # "well-known" and "well-\nknown" and "wellknown" are the same word
+            if m["initials"]: t = t.replace(".", "")           # "U.S." and "US"
+            if t == "cent" and out and out[-1].text == "per": out[-1] = Word("%", out[-1].start, m.end()); continue
+            t = ONE_SIGN.get(t, t)
             if verb := _negated(t):                            # "can't", "cannot" and "can not" are all: can, not
                 out += [Word(verb, m.start(), m.end()), Word("not", m.start(), m.end())]; continue
         out.append(Word(t, m.start(), m.end()))

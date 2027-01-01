@@ -5,6 +5,7 @@ import pytest
 
 from quotecheck import Source, check, check_answer
 from quotecheck.__main__ import main
+from quotecheck.check import page_number
 
 EXAMPLE = Path(__file__).parent.parent / "example"
 PAGES = ["Policy 7\nA member must report a claim within 30 days. The insurer shall not refuse a claim solely because it was re-\nported late, unless the delay caused harm.\nPage 1",
@@ -132,3 +133,59 @@ def test_hiding_a_short_form_of_not_is_still_caught():
 ])
 def test_block_quotes_and_angle_quotes_are_checked(source, answer, verdicts):
     assert [r.verdict for r in check_answer(answer, source)] == verdicts
+
+
+@pytest.mark.parametrize("answer, verdicts", [
+    ("It says 'must report a claim within 60 days'.", ["changed"]),
+    ("It says ‘must report a claim within 60 days’.", ["changed"]),
+    ("It says ‘must report a claim within 30 days’ (page 2).", ["wrong page"]),
+    ("It says \"must report a claim 'within 30 days\" and 'late'.", ["found"]),
+    ("The members' claims and the insurers' duties aren't quoted, and it's fine.", []),
+    ('> A "plan member" must report a claim within 60 days.', ["changed"]),
+])
+def test_single_quotes_and_defined_terms_do_not_hide_a_quote(source, answer, verdicts):
+    assert [r.verdict for r in check_answer(answer, source)] == verdicts
+
+
+@pytest.mark.parametrize("pages, ok", [("pp. 1-2", True), ("pages 1–2", True), ("pages 1 and 2", True), ("pages 3-4", False), ("page 1", False)])
+def test_a_range_of_pages(pages, ok):
+    s = Source(["The plan starts in June.", "Coverage is limited to five members of a family."])
+    assert check_answer(f'"limited to five members of a family" ({pages})', s)[0].ok is ok
+    assert check("limited to five members of a family", s, page_number(pages)).ok is ok
+    assert check("limited to five members of a family", s, pages).ok is ok          # as the README passes it, straight from the model
+
+
+@pytest.mark.parametrize("quote", ["any claim is paid late", "in this policy limits your rights", "The insurer ... limits your rights"])
+def test_nothing_and_hardly_count_as_not(quote):
+    s = Source("Hardly any claim is paid late. The insurer agrees. Nothing in this policy limits your rights.")
+    assert check(quote, s).verdict == "misleading cut"
+
+
+def test_a_contrast_after_a_comma_is_a_note_not_a_failure():
+    s = Source("The rate is 3.5% per year, not 4.5% per year. The rate is fixed not floating.")
+    r = check("The rate is 3.5% per year", s)
+    assert r.ok and "not 4.5" in r.differences[0]
+    assert not check("The rate is 4.5% per year", s).ok
+
+
+@pytest.mark.parametrize("said, written", [("rose by 12% in the year", "rose by 12 percent in the year"), ("rose by 12 per cent in the year", "rose by 12% in the year"),
+                                           ("a payment of ₹5,000 is due", "a payment of Rs. 5,000 is due"), ("covered in the US and Canada", "covered in the U.S. and Canada")])
+def test_two_ways_to_write_one_thing(said, written):
+    assert check(said, Source(written)).ok and check(written, Source(said)).ok
+    assert not check(said.replace("1", "7").replace("5", "7").replace("US", "UK"), Source(written)).ok
+
+
+LIST = Source("The member shall:\n(a) notify the company of a new address; and\n(b) keep records for two years.\nThe insurer shall not:\n(a) refuse a claim for lateness; or\n(b) raise the premium mid-year.\nSection 12(3)(a) applies to all.")
+
+
+def test_a_list_label_left_out_of_a_quote_is_harmless():
+    assert check("The member shall: notify the company of a new address; and keep records for two years", LIST).ok
+    assert check("The member shall: notify the company of a new address; and keep records for three years", LIST).verdict == "changed"
+    assert not check("Section 12(3) applies to all", LIST).ok
+
+
+def test_an_item_from_a_shall_not_list_is_a_misleading_cut():
+    assert check("refuse a claim for lateness", LIST).verdict == "misleading cut"
+    assert check("raise the premium mid-year", LIST).verdict == "misleading cut"
+    assert check("keep records for two years", LIST).verdict == "found"
+    assert check("The insurer shall not refuse a claim for lateness", LIST).ok

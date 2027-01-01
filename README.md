@@ -59,11 +59,11 @@ Both fail, in opposite directions. The test prints NIST's digital identity rules
 
 | Honest quotes thrown out | plain search | fuzzy 90% | quotecheck |
 |---|---|---|---|
-| **all** | **726 of 1000** | **200 of 1000** | **2 of 1000** |
+| **all** | **726 of 1000** | **200 of 1000** | **0 of 1000** |
 
 Plain search breaks on PDF layout: a word split across two lines no longer matches. Fuzzy matching sees "SHALL" and "SHALL NOT" as almost the same sentence.
 
-These two documents weren't used while writing the code. On the first run, 1 of the 772 false quotes got through: it stopped one word before "not". quotecheck now catches that, and the table shows the result after the fix. `python bench/run.py` repeats it.
+These two documents weren't used while writing the code. On the first run, 1 of the 772 false quotes got through: it stopped one word before "not". quotecheck now catches that, and the table shows the result after the fix. Two honest quotes were thrown out because they skipped a list label such as "a."; that's fixed too, so these documents are no longer unseen. `python bench/run.py` repeats it.
 
 ## What counts as the same
 
@@ -72,17 +72,20 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 | line breaks, and words split across lines | every digit, minus sign and decimal point |
 | capitals, curly quotes, punctuation | %, $, ₹, €, <, > |
 | "can't", "cannot" and "can not" | |
+| "percent" and "%", "Rs" and "₹", "U.S." and "US" | |
+| a list label left out of a quote, such as (a) | |
 | page headers and footers | "not", "must", "may", "only" |
 | commas in big numbers | powers: 10² isn't 102 |
 
-A "..." is fine if it hides something harmless. If it hides a "not", the quote fails. If the sentence goes on with "unless" or "except", the quote passes with a warning.
+A "..." is fine if it hides something harmless. If it hides a "not", the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. If the sentence goes on with "unless" or "except", the quote passes with a warning.
 
 ## What it can't do
 
 - It checks that a quote is real. It can't tell whether the quote supports the claim next to it.
 - It can't read scanned PDFs without text recognition.
 - The altered quotes were made by a script. Real AI mistakes may come in other shapes.
-- Tables and list labels can come out of a PDF in an odd order. Both honest quotes it threw out had a list label in the middle.
+- Tables can come out of a PDF in an odd order.
+- "30 days" and "thirty days" count as different.
 - It's been tested on English only.
 
 The test documents are from [NIST SP 800-63-3](https://github.com/usnistgov/800-63-3), republished courtesy of the National Institute of Standards and Technology.
