@@ -71,6 +71,7 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 |---|---|
 | line breaks, and words split across lines | every digit, minus sign and decimal point |
 | capitals, curly quotes, punctuation | %, $, ₹, €, <, > |
+| "can't", "cannot" and "can not" | |
 | page headers and footers | "not", "must", "may", "only" |
 | commas in big numbers | powers: 10² isn't 102 |
 

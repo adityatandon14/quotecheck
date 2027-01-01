@@ -123,12 +123,24 @@ def check(quote: str, source: Source, page: int | None = None, least: int = 4) -
 
 
 # A straight quote opens only when no letter or digit comes before it, so 5" (inches) can't swallow the real quote after it.
-QUOTED = re.compile(r"(?:“|(?<!\w)\")([^“”\"]{8,}?)[”\"](?:[^\S\n]*[\(\[,]?[^\S\n]*(?:on\s+|see\s+)?(?:p\.|pp\.|pg\.|page|pages)[^\S\n]*(\d+))?", re.I)
+QUOTED = re.compile(r"(?:[“«]|(?<!\w)\")([^“”«»\"]{8,}?)[”»\"](?:[^\S\n]*[\(\[,]?[^\S\n]*(?:on\s+|see\s+)?(?:p\.|pp\.|pg\.|page|pages)[^\S\n]*(\d+))?", re.I)
 
 
 def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     """Checks every quotation in a piece of writing. Shorter ones are skipped: they're names for things, not evidence."""
-    return [c for c in (check(m[1], source, int(m[2]) if m[2] else None, least) for m in QUOTED.finditer(answer)) if c.verdict != TOO_SHORT]
+    found = [(m.start(), m[1], int(m[2]) if m[2] else None) for m in QUOTED.finditer(answer)] + list(_block_quotes(answer))
+    return [c for c in (check(q, source, page, least) for _, q, page in sorted(found, key=lambda x: x[0])) if c.verdict != TOO_SHORT]
+
+
+def _block_quotes(answer: str):
+    """Markdown block quotes ("> ..."). Each paragraph is one quote. One that has quote marks in it is left to QUOTED."""
+    for block in re.finditer(r"(?:^[ \t]*>[^\n]*(?:\n|\Z))+", answer, re.M):
+        lines = [re.sub(r"^[ \t>]+", "", x) for x in block[0].split("\n")]
+        lines = ["" if re.match(r"(?:[—–]|--?\s)|\[!", x) else x for x in lines]           # "— Policy, page 3" says who, not what
+        for text in re.split(r"\n\s*\n", "\n".join(lines)):
+            page = re.search(r"\s*[\(\[]?(?:p\.|pg\.|page)\s*(\d+)[\)\]]?\.?\s*$", text, re.I)
+            quote = re.sub(r"[*_]{1,2}(?=\S)|(?<=\S)[*_]{1,2}", "", text[:page.start()] if page else text).strip()
+            if quote and not QUOTED.search(text): yield block.start(), quote, int(page[1]) if page else None
 
 
 def page_number(given) -> int | None:

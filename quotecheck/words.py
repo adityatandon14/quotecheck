@@ -26,6 +26,12 @@ class Word:
     end: int
 
 
+def _negated(t: str) -> str | None:
+    if t == "cannot": return "can"
+    if t in ("ain't",) or not t.endswith("n't"): return None
+    return {"can't": "can", "won't": "will", "shan't": "shall"}.get(t, t[:-3])
+
+
 def words(text: str) -> list[Word]:
     out = []
     for m in WORD.finditer(text):
@@ -36,5 +42,7 @@ def words(text: str) -> list[Word]:
         else:
             t = unicodedata.normalize("NFKC", t.translate(DROP)).translate(SAME).casefold()
             if m["word"]: t = re.sub(r"-\s*", "", t)            # "well-known" and "well-\nknown" and "wellknown" are the same word
+            if verb := _negated(t):                            # "can't", "cannot" and "can not" are all: can, not
+                out += [Word(verb, m.start(), m.end()), Word("not", m.start(), m.end())]; continue
         out.append(Word(t, m.start(), m.end()))
     return out

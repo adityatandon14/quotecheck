@@ -106,3 +106,29 @@ def test_json_of_the_wrong_shape_is_a_clear_error(tmp_path, capsys, text):
 def test_says_so_when_there_was_nothing_to_check(tmp_path, capsys):
     (tmp_path / "a.md").write_text("No quotes here."); assert main([str(tmp_path / "a.md"), "--source", str(EXAMPLE / "policy.txt")]) == 0
     assert "Nothing was checked" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("said", ["can't", "can’t", "cannot", "can not"])
+@pytest.mark.parametrize("written", ["can't", "cannot", "can not"])
+def test_short_and_long_forms_of_not_are_the_same(said, written):
+    s = Source(f"You {written} cancel the plan before it starts.")
+    assert check(f"You {said} cancel the plan", s).ok and not check("You can cancel the plan", s).ok
+    assert check("before it starts you won't cancel", s).ok is False
+
+
+def test_hiding_a_short_form_of_not_is_still_caught():
+    s = Source("The insurer won't pay a claim that was reported late.")
+    assert not check("The insurer will ... pay a claim that was", s).ok and not check("pay a claim that was reported late", s).ok
+
+
+@pytest.mark.parametrize("answer, verdicts", [
+    ("The policy says:\n\n> A member must report a claim\n> within 60 days.\n", ["changed"]),
+    ("> A member must report a claim within **30 days**. (page 1)\n> — Policy, page 1\n", ["found"]),
+    ("> A member must report a claim within 30 days. (page 2)", ["wrong page"]),
+    ('> It says "must report a claim within 60 days" here.', ["changed"]),
+    ("> [!NOTE]\n", []),
+    ("It says «must report a claim within 60 days».", ["changed"]),
+    ("5 > 3 and nothing is quoted", []),
+])
+def test_block_quotes_and_angle_quotes_are_checked(source, answer, verdicts):
+    assert [r.verdict for r in check_answer(answer, source)] == verdicts
