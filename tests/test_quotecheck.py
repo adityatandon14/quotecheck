@@ -331,3 +331,36 @@ def test_honest_numbers_and_gaps_pass(text, quote): assert check(quote, Source(t
 ])
 def test_more_dropped_conditions_are_shown(text, quote, note):
     c = check(quote, Source(text)); assert c.ok and any(note in d for d in c.differences)
+
+
+EXCLUSIONS = ("We will not pay for:\n1. Treatment taken outside India, unless agreed in writing.\n2. Cosmetic surgery.\n3. War, invasion or nuclear risks.\n"
+              "4.1 Cancellation\nYou may cancel at any time.\nWe will pay for:\n- Ambulance costs.\n- Hospital bills.\n")
+
+
+@pytest.mark.parametrize("quote", [
+    "We will not pay for cosmetic surgery", "We will not pay for: 2. Cosmetic surgery.", "We will not pay for ... cosmetic surgery",
+    "We will not pay for: War, invasion or nuclear risks", "We will pay for hospital bills"])
+def test_a_list_heading_with_one_of_its_items_is_honest(quote): assert check(quote, Source(EXCLUSIONS)).verdict == "shortened"
+
+
+@pytest.mark.parametrize("quote", [
+    "We will pay for cosmetic surgery", "We will not pay for hospital bills", "We will not pay for cancellation", "We will pay for war, invasion or nuclear risks",
+    "We will pay for ... cosmetic surgery", "not pay for hospital bills"])
+def test_a_list_heading_with_an_item_from_another_list_fails(quote): assert not check(quote, Source(EXCLUSIONS)).ok
+
+
+def test_the_page_still_counts_for_a_list_item():
+    source = Source(["Cover starts on arrival and ends on return.", EXCLUSIONS])
+    assert check("We will not pay for cosmetic surgery", source, page=2).ok and check("We will not pay for cosmetic surgery", source, page=1).verdict == "wrong page"
+
+
+@pytest.mark.parametrize("quote, note", [
+    ("1. Treatment taken outside India", "We will not pay for"),                      # the quote includes the item's own number
+    ("We will not pay for treatment taken outside India", "unless agreed")])
+def test_a_list_item_keeps_its_warnings(quote, note): assert any(note in d for d in check(quote, Source(EXCLUSIONS)).differences)
+
+
+def test_more_words_that_change_a_limit_are_shown():
+    assert "or above" in check("It applies to persons aged 61 years", Source("It applies to persons aged 61 years or above.")).differences[0]
+    text = "We refund 75% if you cancel within one month, 50% within three months."
+    assert "50" in check("We refund 75% if you cancel within ... three months", Source(text)).differences[0]

@@ -79,7 +79,7 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 | page headers and footers | "not", "must", "may", "only" |
 | commas in big numbers | powers: 10² isn't 102 |
 
-A "..." is fine if it hides something harmless. If it hides a "not", or joins the start of one sentence to the middle of another, the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. An item from a "We will not pay for:" or "Exclusions:" list passes with a warning that names the list. A quote that stops inside an amount fails, such as "$5" from "$5 million" or "30" from "30 to 60". If the sentence starts with "if" or "unless", goes on with "only if", "up to" or "other than", or has a "no" a few words earlier, the quote passes with a warning.
+A "..." is fine if it hides something harmless. If it hides a "not", or joins the start of one sentence to the middle of another, the quote fails. So does a quote that starts just after a "not", even when it's an item in a "shall not:" list. A list heading followed by one of its items passes, such as "We will not pay for cosmetic surgery". An item from a "We will not pay for:" or "Exclusions:" list passes with a warning that names the list. A quote that stops inside an amount fails, such as "$5" from "$5 million" or "30" from "30 to 60". If the sentence starts with "if" or "unless", goes on with "only if", "up to" or "other than", or has a "no" a few words earlier, the quote passes with a warning.
 
 ## What it can't do
 

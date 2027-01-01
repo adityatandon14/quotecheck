@@ -14,7 +14,8 @@ GOOD = {FOUND, SHORTENED}
 NEGATIVE = set("no not never non none neither nor cannot without except unless excluding nothing nobody nowhere hardly rarely seldom barely scarcely".split())
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
 LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but"}      # the sentence goes on to say when it holds
-LIMIT_PAIRS = {("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long")}
+LIMIT_PAIRS = {("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
+               ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 BIGGER = set("hundred thousand million billion trillion lakh lakhs lac lacs crore crores % ‰".split())      # "$5" isn't "$5 million"
 MONEY, DASHES = set("$€£¥₹"), set("-–—‐‑−")
@@ -105,6 +106,7 @@ def _list_start(source: Source, first: int) -> int | None:
     """For a quote that starts at a list item, the last word before the list: "not" in "The insurer shall not: (a) ... (b) ..."."""
     kind = lambda t: "1" if t.isdigit() else "i" if set(t) <= set("ivx") else "a"
     w = source.words
+    if first in source.labels: first += 1                                              # the quote includes the item's own number
     if first in source.bullets: return _bullets_start(source, first)
     if first - 1 not in source.labels: return None
     want = kind(w[first - 1].text)
@@ -121,6 +123,18 @@ def _bullets_start(source: Source, first: int) -> int | None:
         if i in source.bullets and ":" in between: return i - 1
         if i not in source.bullets and "\n" in between and source.text[w[i].start].isupper(): return None
     return None
+
+
+def _heading_and_item(wanted: list[str], source: Source) -> list[tuple[int, list[int]]]:
+    """ "We will not pay for cosmetic surgery", when the source has "We will not pay for:" above a list and "Cosmetic surgery" as its second item."""
+    w, out, size = source.words, [], len(wanted)
+    for item in sorted({i + 1 for i in source.labels} | source.bullets):
+        if item >= len(w) or w[item].text not in wanted or (lead := _list_start(source, item)) is None: continue
+        for k in range(1, size):
+            if wanted[k - 1] != w[lead].text or k > lead + 1 or wanted[:k] != [x.text for x in w[lead - k + 1:lead + 1]]: continue
+            for start in {item, item - 1 if item - 1 in source.labels else item}:
+                if wanted[k:] == [x.text for x in w[start:start + size - k]]: out.append((lead - k + 1, [lead, start, start + size - k - 1]))
+    return out
 
 
 def _condition(source: Source, first: int, last: int) -> list[str]:
@@ -210,11 +224,14 @@ def _judge(quote: str, source: Source, first: int, ends: list[int]) -> Check:
     edge = (_cut_at_not(source, first, ends[-1]) or next(filter(None, (_cut_number(source, e) for e in ends[::2])), None)
             or next(filter(None, (_half_number(source, s) for s in [first] + ends[1::2])), None))
     if edge: return Check(quote, CUT, where, text, [edge])
-    hidden = [w.text for a, b in zip(ends[::2], ends[1::2]) for w in source.words[a + 1:b]]
+    gaps = [(a, b) for a, b in zip(ends[::2], ends[1::2]) if _list_start(source, b) != a]      # other items of the same list can be left out
+    hidden = [w.text for a, b in gaps for w in source.words[a + 1:b]]
     if lost := [w for w in hidden if negative(w)]: return Check(quote, CUT, where, text, [f'the part left out contains "{lost[0]}"'])
-    joins = [_joins_sentences(source, a, b) for a, b in zip(ends[::2], ends[1::2])]
+    joins = [_joins_sentences(source, a, b) for a, b in gaps]
     if any(joins) and not SHOWS_STOP.search(quote): return Check(quote, CUT, where, text, ['the "..." joins parts of two different sentences'])
     limits = [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1] or ['note: the "..." skips to a later sentence'] * any(joins)
+    if numbers := [source.original(i, i) for a, b in gaps for i in range(a + 1, b) if source.words[i].text[0].isdigit() and i not in source.labels]:
+        limits.append(f'note: the part left out has other numbers in it: {", ".join(numbers[:3])}')
     return Check(quote, FOUND if len(ends) == 1 else SHORTENED, where, text, limits + _condition(source, first, ends[-1]))
 
 
@@ -233,6 +250,7 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
             ends += [nxt, nxt + len(p) - 1]
         if here is not None: matches.append((at, ends))
         at = source.find(pieces[0], at + 1)
+    if not matches and len(pieces) == 1: matches = _heading_and_item(pieces[0], source)
     if matches:
         on_page = [m for m in matches if on(m[0], m[1][-1])]
         if not on_page:
