@@ -21,6 +21,7 @@ def main(argv: list[str] | None = None) -> int:
     o = a.parse_args(argv)
     for f in (o.answer, o.source):
         if not Path(f).is_file(): print(f"quotecheck: no such file: {f}", file=sys.stderr); return 2
+    if o.keep and not o.answer.endswith(".json"): print("quotecheck: --keep needs an answer saved as a .json file", file=sys.stderr); return 2
     try: source, text, claims = Source.from_file(o.source), read_text(o.answer), None
     except ValueError as e: print(f"quotecheck: {e}", file=sys.stderr); return 2
     if not source.words: print(f"quotecheck: {o.source} has no text in it. A scanned PDF needs text recognition first.", file=sys.stderr); return 2
@@ -38,7 +39,9 @@ def main(argv: list[str] | None = None) -> int:
             if r.verdict == TOO_SHORT: print("       fewer than 4 words doesn't prove anything")
     bad = sum(not r.ok for r in results); print(f"\n{len(results)} {'quote' if len(results) == 1 else 'quotes'} checked, {bad} bad.")
     if not results: print("Nothing was checked: the answer has no quotes of 4 words or more.", file=sys.stderr)
-    if o.keep and claims is not None: Path(o.keep).write_text(json.dumps([c for c, r in zip(claims, results) if r.ok], indent=1, ensure_ascii=False), encoding="utf-8")
+    if o.keep:
+        try: Path(o.keep).write_text(json.dumps([c for c, r in zip(claims, results) if r.ok], indent=1, ensure_ascii=False), encoding="utf-8")
+        except OSError as e: print(f"quotecheck: can't write {o.keep}: {e.strerror}", file=sys.stderr); return 2
     return int(bad > 0)
 
 

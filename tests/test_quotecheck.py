@@ -819,3 +819,15 @@ def test_a_page_line_for_the_next_quote_is_not_taken():
     assert all(c.ok for c in check_answer(answer, TWO_PAGES))
     answer = '> The insurer shall pay hospital bills in full\n\n(page 2) "Members may appeal to the board within 30 days"'
     assert all(c.ok for c in check_answer(answer, TWO_PAGES))
+
+
+def test_keep_says_so_when_it_cannot_write_the_claims(tmp_path, capsys):
+    (tmp_path / "s.txt").write_text("Claims must be made within 30 days."); (tmp_path / "a.txt").write_text('"Claims must be made within 30 days"'); (tmp_path / "a.json").write_text('[{"quote": "Claims must be made within 30 days"}]')
+    source, kept = ["--source", str(tmp_path / "s.txt"), "--keep"], tmp_path / "kept.json"
+    assert main([str(tmp_path / "a.txt"), *source, str(kept)]) == 2 and "JSON" in capsys.readouterr().err and not kept.exists()
+    assert main([str(tmp_path / "a.json"), *source, str(tmp_path / "missing" / "kept.json")]) == 2 and "can't write" in capsys.readouterr().err
+
+
+def test_a_page_under_quote_marks_inside_a_block_quote_is_checked():
+    answer = '> "Members may appeal to the board within 30 days"\n> — Policy, page {}'
+    assert [check_answer(answer.format(n), TWO_PAGES)[0].verdict for n in (1, 2)] == ["wrong page", "found"]

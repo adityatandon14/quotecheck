@@ -422,7 +422,7 @@ PAGES = r"(?<![a-z])(?:p\.|pp\.|pg\.?|pages?|(?:pp?)(?=\d))(?:\s*(?:no\.?|number
 AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\s+)?|[^\S\n]*[-–—]{{1,2}}[^\S\n]*(?!\s|(?:see|as|which|this|that|but|and|also|unlike)\b)[^()\[\]\n\"“”‘.;:|]{{1,50}}?(?:,|\()[^\S\n]*|(?:\n[^\S\n]*)?[\(\[][^()\[\]\n\"“‘]{{0,60}}?|[.,]?\n[^\S\n]*(?:[-*+•][^\S\n]+)?[*_]{{0,3}}(?=pages?[*_]{{0,3}}:)){PAGES})?"      # (page 3), (policy.pdf, page 3), or — Policy, page 3
 BEFORE = re.compile(rf"{PAGES}(?:\s*,|[^.;:!?\n\"“”|\d]{{0,50}}?(?::|\b(?:says|states|reads)\b(?:\s+that\b)?[,:]?))[\s*_]*$|(?:[\[(]|^[^\S\n]*(?:[-*+•#>]+[^\S\n]+)?[*_]{{0,3}}){PAGES.replace('<page>', '<page_alone>')}[\])]?[*_]{{0,3}}\s*[-–—]?\s*$", re.I | re.M)      # Page 3: / on page 3, / page 3 of the policy says / [page 3] / a line that is only "Page 3"
 LATER = re.compile(rf"(?:[^\S\n]*(?:,[^\S\n]*)?(?:(?:is|was|as)[^\S\n]+)?(?:(?:found|appears|appearing|stated|located|given|shown|set out)[^\S\n]+)?(?:at|on)[^\S\n]+|[^\S\n]*[{{|][^\S\n]*){PAGES}", re.I)      # "..." appears on page 3
-SOURCE_LINE = re.compile(rf"\s*(?:(?:[–—]|--)[^\n\"“”]{{0,60}}?|[\(\[][^()\[\]\n\"“”]{{0,60}}?){PAGES}[^\n\"“”\w]*(?:\n|\Z)", re.I)      # a line of its own under a quote: "— Policy, page 3"
+SOURCE_LINE = re.compile(rf"[\s>]*(?:(?:[–—]|--)[^\n\"“”]{{0,60}}?|[\(\[][^()\[\]\n\"“”]{{0,60}}?){PAGES}[^\n\"“”\w]*(?:\n|\Z)", re.I)      # a line of its own under a quote: "— Policy, page 3"
 CURLY = re.compile(rf"“(?P<text>[^“”]{{8,}}?)”{AFTER}", re.I)      # may have straight quotes inside
 LOW = re.compile(rf"„(?P<text>[^„“”\"]{{8,}}?)[“”\"]{AFTER}", re.I)
 QUOTED = re.compile(rf"(?:[“«]|(?<![^\W_])\")(?P<text>[^“”«»\"]{{8,}}?)[”»\"]{AFTER}", re.I)
