@@ -1150,3 +1150,59 @@ def test_a_half_written_as_a_fraction_or_a_decimal(text, quote, ok): assert chec
 def test_double_corner_quote_marks_are_read():
     source = Source("Members must report a claim within 30 days of returning home.")
     assert [c.ok for c in check_answer("『Members must report a claim within 60 days of returning home』 and 『report a claim within 30 days』", source)] == [False, True]
+
+
+@pytest.mark.parametrize("text,quote", [
+    ("Profit doubled in phase 2. The drug harmed patients in phase 3.", "Profit doubled in phase 2 ... patients in phase 3"),
+    ("The fine is Rs 5. The bribe was paid by the owner.", "The fine is ... paid by the owner"),
+    ("The fees are listed in Schedule 4. Members over 60 pay nothing.", "listed in Schedule 4 members over 60 pay nothing"),
+    ("The fees are listed in Schedule 14. Members over 60 pay nothing.", "listed in Schedule 14 members over 60 pay nothing"),
+])
+def test_a_sentence_can_end_in_a_number(text, quote):
+    assert not check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text,quote", [
+    ("Profit doubled in phase 2. The drug harmed patients in phase 3.", "Profit doubled in phase 2. The drug harmed patients in phase 3"),
+    ("Section 12. The insurer will pay hospital bills.", "Section 12 the insurer will pay hospital bills"),
+    ("Section 4. The insurer will pay hospital bills.", "Section 4 the insurer will pay hospital bills"),
+    ("The insurer will pay:\n1. Hospital bills for the member\n2. Dental bills for the member", "The insurer will pay ... Dental bills for the member"),
+    ("The rate is 4. 5 is the most we charge anyone.", "The rate is 4. 5 is the most we charge anyone"),
+])
+def test_numbers_that_do_not_hide_a_break(text, quote):
+    assert check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text,quote,said", [
+    ("He served as vice president of the company for six years.", "president of the company for six years", "vice"),
+    ("She is the former chief executive of the bank in London.", "chief executive of the bank in London", "former"),
+    ("The acting director of the agency resigned on Monday.", "director of the agency resigned on Monday", "acting"),
+    ("The proposed merger of the two banks was announced in May.", "merger of the two banks was announced in May", "proposed"),
+    ("The so-called cure for the disease was sold online.", "cure for the disease was sold online", "called"),
+    ("The insurer will provide temporary cover for the building.", "The insurer will provide ... cover for the building", "temporary"),
+    ("The vendor will provide limited support on weekends and holidays.", "The vendor will provide ... support on weekends and holidays", "limited"),
+    ("Pay the fee by Friday or else the order is cancelled.", "Pay the fee by Friday", "or else"),
+    ("You can cancel within 14 days, otherwise a fee applies to the order.", "You can cancel within 14 days", "otherwise"),
+    ("Before 2020, members could claim the full cost of glasses.", "members could claim the full cost of glasses", "Before 2020"),
+    ("In theory, the plan pays for all treatment abroad.", "the plan pays for all treatment abroad", "In theory"),
+    ("It remains to be proven that the drug cures migraine in adults.", "the drug cures migraine in adults", "remains to be proven"),
+    ("The judge dismissed the claim that Acme stole the design.", "Acme stole the design", "dismissed"),
+    ("She was cleared of fraud and theft in June 2021.", "fraud and theft in June 2021", "cleared of"),
+    ("The price starts at £40 for each adult guest.", "£40 for each adult guest", "starts at"),
+    ("Prices from £40 for each adult guest per night.", "£40 for each adult guest per night", "from"),
+])
+def test_more_words_that_change_what_a_quote_means(text, quote, said):
+    r = check(quote, Source(text))
+    assert r.ok and said in " ".join(r.differences), r
+
+
+@pytest.mark.parametrize("text,quote", [
+    ("A trustee acting in good faith is protected from any claim.", "in good faith is protected from any claim"),
+    ("The board proposed the merger of the two banks in May.", "the merger of the two banks in May"),
+    ("The price rose from £40 in May for each adult guest.", "£40 in May for each adult guest"),
+    ("In 2015, members could claim the full cost of glasses.", "members could claim the full cost of glasses"),
+    ("The smoke cleared of its own accord in the morning.", "its own accord in the morning"),
+])
+def test_ordinary_uses_of_those_words_add_no_note(text, quote):
+    r = check(quote, Source(text))
+    assert r.ok and not r.differences, r

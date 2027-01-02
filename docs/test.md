@@ -14,8 +14,8 @@ The test prints NIST's digital identity rules to PDF, takes real sentences, and 
 
 | Honest quotes thrown out | plain search | fuzzy 90% | quoteproof |
 |---|---|---|---|
-| **all** | **726 of 1000** | **200 of 1000** | **4 of 1000** |
+| **all** | **726 of 1000** | **200 of 1000** | **5 of 1000** |
 
-These two documents weren't used while writing the code. On the first run, 1 of the 772 false quotes got through: it stopped one word before "not". quoteproof now catches that, and the table shows the result after the fix. Two honest quotes were thrown out because they skipped a list label such as "a."; that's fixed too, so these documents are no longer unseen. The four thrown out now are counted as honest by the script, but each uses "..." to join parts of two different sentences. quoteproof rejects that on purpose. `python bench/run.py` repeats it.
+These two documents weren't used while writing the code. On the first run, 1 of the 772 false quotes got through: it stopped one word before "not". quoteproof now catches that, and the table shows the result after the fix. Two honest quotes were thrown out because they skipped a list label such as "a."; that's fixed too, so these documents are no longer unseen. The five thrown out now are counted as honest by the script, but each uses "..." to join parts of two different sentences. quoteproof rejects that on purpose. It used to miss one of them, because the first sentence ends in a number ("Section 6."). `python bench/run.py` repeats it.
 
 The test documents are from [NIST SP 800-63-3](https://github.com/usnistgov/800-63-3), republished courtesy of the National Institute of Standards and Technology.
