@@ -18,7 +18,7 @@ I altered 772 real quotes to change what they mean, and kept 1,000 honest ones.
 |---|---|---|
 | Plain text search | 0 of 772 | 726 of 1,000 |
 | Fuzzy matching at 90% | 573 of 772 | 200 of 1,000 |
-| **quoteproof** | **0 of 772** | **4 of 1,000** |
+| **quoteproof** | **0 of 772** | **5 of 1,000** |
 
 On the first run one false quote got through. That's fixed, and the table shows the result after the fix. [How the test was done](docs/test.md)
 

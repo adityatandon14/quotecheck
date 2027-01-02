@@ -50,6 +50,7 @@ MONEY = set("$€£¥₹")
 ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹", "eur": "€", "gbp": "£", "&": "and", "lakhs": "lakh", "lac": "lakh", "lacs": "lakh", "crores": "crore"}
 _MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
 ORDINAL_DAY = re.compile(rf"(?:(?<=\d)(?:st|nd|rd|th)(?=,?\s+(?:day\s+)?(?:of\s+)?(?:{_MONTHS})\b)|\b(?:{_MONTHS})\s+\d{{1,2}}(?P<after>st|nd|rd|th)\b)", re.I)      # 31st March is 31 March
+QUARTERS = {"1/4": ".25", "1/2": ".5", "3/4": ".75"}
 AMOUNT = {"k": "thousand", "m": "million", "mn": "million", "b": "billion", "bn": "billion", "tn": "trillion", "trn": "trillion", "cr": "crore"}      # $5m, ₹20 cr
 
 
@@ -89,5 +90,7 @@ def words(text: str) -> list[Word]:
                 out += [Word(verb, m.start(), m.end()), Word("not", m.start(), m.end())]; continue
         if out and t == out[-1].text and t.isdigit() and text[out[-1].end:m.start()].strip() == "(" and text[out[-1].start:out[-1].end].isdigit() != m[0].isdigit():
             out[-1] = Word(t, out[-1].start, m.end()); continue   # "thirty (30)" is one number, not two
+        if t in QUARTERS and out and out[-1].text.isdigit() and text[out[-1].start:out[-1].end].isdigit() and not text[out[-1].end:m.start()].strip(" \u00a0"):
+            out[-1] = Word(out[-1].text + QUARTERS[t], out[-1].start, m.end()); continue      # 1½ is 1.5
         out.append(Word(t, m.start(), m.end()))
     return out
