@@ -1,0 +1,24 @@
+name: I beat it
+description: A quote that isn't what the document says, but still got an "ok"
+title: "Beat it: "
+body:
+  - type: textarea
+    id: source
+    attributes:
+      label: What the document says
+    validations:
+      required: true
+  - type: textarea
+    id: quote
+    attributes:
+      label: The quote that got through
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What the quote gets wrong
+  - type: input
+    id: name
+    attributes:
+      label: Name to put on the test

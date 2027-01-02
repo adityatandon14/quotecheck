@@ -4,6 +4,8 @@
 
 **The AI says you have 60 days to claim. It gives you the quote and the page number. The policy says 30.**
 
+![quotecheck finds 60 where the policy says 30, and a "not" hidden behind three dots](docs/demo.svg)
+
 Would you have opened the document? A quote with a page number looks like proof.
 
 quotecheck opens it for you. It compares every quote with the document, word by word, and tells you what changed. There's no AI in it, so it can't be talked into a wrong answer.
@@ -38,13 +40,15 @@ BAD  not in source: members may appeal to an independent reviewer free of charge
 5 quotes checked, 4 bad.
 ```
 
+To use it on your own files: `pip install git+https://github.com/adityatandon14/quotecheck`, then `quotecheck answer.md --source policy.txt`.
+
 No dependencies for text files. PDFs need `pip install pypdf`. It exits with 1 if any quote is bad, so it can stop a build or a pipeline.
 
 ## Beat it
 
 Write a quote that isn't what the document says but still gets an `ok`. Change a number, lose a "not", stitch two sentences together, hide something behind "...". Put it in `example/answer.md` and run the command above.
 
-If one gets through with no warning, [open an issue](https://github.com/adityatandon14/quotecheck/issues). It becomes a test, with your name on it.
+If one gets through with no warning, [send it to me](https://github.com/adityatandon14/quotecheck/issues/new?template=beat-it.yml). It becomes a test, with your name on it.
 
 The harder one, which I haven't solved: a real quote that doesn't support the claim beside it. How do you catch that without asking another AI to judge?
 
