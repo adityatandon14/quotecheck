@@ -466,7 +466,7 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
 
 # A straight quote opens only when no letter or digit comes before it, so 5" (inches) can't swallow the real quote after it.
 PAGES = r"(?<![a-z])(?:p\.|pp\.|pg\.?|pages?|(?:pp?)(?=\s?\d))(?:\s*(?:no\.?|number|#))?:?[*_]{0,3}\s*(?P<page>\d+(?:\s*(?:[-–—,]|and|&)\s*\d+)?)"
-AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\s+)?|[^\S\n]*[-–—]{{1,2}}[^\S\n]*(?!\s|(?:see|as|which|this|that|but|and|also|unlike)\b)[^()\[\]\n\"“”‘.;:|]{{1,50}}?(?:,|\()[^\S\n]*|(?:\n[^\S\n]*)?[\(\[][^()\[\]\n\"“‘]{{0,60}}?|[.,]?\n[^\S\n]*(?:[-*+•][^\S\n]+)?[*_]{{0,3}}(?=pages?[*_]{{0,3}}:)){PAGES})?"      # (page 3), (policy.pdf, page 3), or — Policy, page 3
+AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\s+)?|[^\S\n]*[-–—]{{1,2}}[^\S\n]*(?!\s|(?:see|as|which|this|that|but|and|also|unlike)\b)[^()\[\]\n\"“”‘.;:|]{{1,50}}?(?:,|\()[^\S\n]*|(?:\n[^\S\n]*)?[\(\[][^()\[\]\n\"“‘]{{0,60}}?|[.,]?\n[^\S\n]*(?:[-*+•][^\S\n]+)?[*_]{{0,3}}(?:(?=pages?[*_]{{0,3}}:)|(?:source|reference|citation|location)[*_]{{0,3}}:[^\n\"“”.;]{{0,60}}?(?:\.(?:pdf|docx?|txt|md|html?)\b[^\n\"“”.;]{{0,30}}?)?)){PAGES})?"      # (page 3), (policy.pdf, page 3), or — Policy, page 3
 BEFORE = re.compile(rf"{PAGES}(?:,?\s*(?:paragraph|para\.?|section|clause|line|§)\s*\d[\d.]*)?(?:\s*,|[^.;:!?\n\"“”|\d]{{0,50}}?(?::|\b(?:says|states|reads|puts it)\b(?:\s+that\b)?[,:]?))[\s*_]*$|(?:[\[(]|^[^\S\n]*(?:[-*+•#>]+[^\S\n]+)?[*_]{{0,3}}){PAGES.replace('<page>', '<page_alone>')}[\])]?[*_]{{0,3}}\s*[-–—]?\s*$", re.I | re.M)      # Page 3: / on page 3, / page 3 of the policy says / [page 3] / a line that is only "Page 3"
 LATER = re.compile(rf"(?:[^\S\n]*(?:,[^\S\n]*)?(?:(?:is|was|as)[^\S\n]+)?(?:(?:found|appears|appearing|stated|located|given|shown|set out)[^\S\n]+)?(?:at|on)[^\S\n]+|[^\S\n]*[{{|][^\S\n]*|[^\S\n]*[.,;]?[^\S\n]*[\(\[](?=[^()\[\]\n]{{2,15}}[\)\]](?!\s*[\"“‘'«„]))|;[^\S\n]*(?=[^\n\"“‘«„]*(?:\n|\Z))){PAGES}", re.I)      # "..." appears on page 3
 SOURCE_LINE = re.compile(rf"[\s>]*(?:(?:[–—]|--)[^\n\"“”]{{0,60}}?|[\(\[][^()\[\]\n\"“”]{{0,60}}?){PAGES}[^\n\"“”\w]*(?:\n|\Z)", re.I)      # a line of its own under a quote: "— Policy, page 3"
@@ -476,7 +476,7 @@ QUOTED = re.compile(rf"(?:[“«]|(?<![^\W_])\")(?P<text>[^“”«»\"]{{8,}}?)
 SINGLE = re.compile(rf"(?:‘|(?<![^\W_])')(?=\S)(?P<text>(?:[^'‘’\n]|(?<=\w)['’](?=\w)){{8,}}?)['’](?![^\W_]){AFTER}", re.I)      # the ' in "insurer's" doesn't end it
 
 
-_LABEL = r"(?:(?:supporting|source|relevant|exact|original|verbatim)[ \t]+(?:text|passage|sentence)|(?:(?:exact|direct|verbatim|supporting|source|policy|relevant|original|key)[ \t]+)?(?:quotes?|quotations?|excerpts?))(?:[ \t]+from[ \t]+(?:the[ \t]+)?\w+)?(?:[ \t]*#?\d{1,2})?"
+_LABEL = r"(?:(?:supporting|source|relevant|exact|original|verbatim)[ \t]+(?:text|passage|sentence)|(?:(?:exact|direct|verbatim|supporting|source|policy|relevant|original|key)[ \t]+)?(?:quotes?|quotations?|excerpts?)|verbatim)(?:[ \t]+from[ \t]+(?:the[ \t]+)?\w+)?(?:[ \t]*#?\d{1,2})?"
 LABELLED = re.compile(rf"^(?P<label>[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)?[*_]{{0,3}}{_LABEL}[*_]{{0,3}}[ \t]*(?:[\(\[][^()\[\]\n]{{0,40}}[\)\]][*_]{{0,3}}[ \t]*)?:[*_]{{0,3}}[ \t]*(?:\n[ \t]*(?=[^\s|`]))?)(?P<text>[^\n]+?)(?P<page>[ \t]*[\(\[][^()\[\]\n]{{0,60}}?{PAGES.replace('?P<page>', '')}[\)\]])?[ \t]*$", re.I | re.M)
 HEADED = re.compile(r"^(?P<label>[ \t]*(?:#{1,6}[ \t]*[*_]{0,3}|[*_]{2,3})(?:(?:exact|direct|supporting|source|relevant)[ \t]+)?quote[*_]{0,3}[ \t]*\n\s*)(?P<text>[^\s|#`][^\n]*)", re.I | re.M)      # "### Quote" with the words under it
 NO_QUOTE = re.compile(r"(?:none|see (?:above|below|also|page)|as follows|n/?a|not (?:found|applicable|available|provided|stated|given)|no (?:\w+ )?(?:quotes?|quotation|text|passage|excerpt))\b", re.I)
@@ -547,6 +547,7 @@ def _page_column(m: re.Match) -> str | None:
 def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     """Checks every quotation in a piece of writing. Shorter ones are skipped: they're names for things, not evidence."""
     answer, claims = _json_claims(answer)
+    answer = re.sub(r"<(blockquote|q|quote)\b[^>]*?\bpage(?:_?(?:no|number))?\s*=\s*[\"']?(\d+(?:\s*[-–]\s*\d+)?)[^>]*>(.*?)</\1>", r"“\3” (page \2)", answer, flags=re.I | re.S)      # <quote page="2">
     answer = unescape(re.sub(r"<(/?)(?:blockquote|q|quote)\b[^>]*>", lambda m: "”" if m[1] else "“", answer, flags=re.I))      # &quot; is a quote mark
     answer = re.sub(r"(?<!`)``(?!`)([^`\n]{8,}?)''", r"“\1”", answer.translate({ord("‹"): "«", ord("›"): "»", ord("「"): "“", ord("」"): "”", ord("＂"): '"', ord("❝"): "“", ord("❞"): "”"}))      # LaTeX writes ``...''
     answer = re.sub(rf"\b(page )({'|'.join(_ONES[1:])})\b", lambda m: m[1] + NUMBER[m[2].lower()], answer, flags=re.I)      # (page one)

@@ -1000,3 +1000,30 @@ def test_half_of_a_range_with_a_unit_on_both_sides_fails(text, quote): assert no
     ("He earned £30k–£40k a year.", "He earned £30k–£40k a year", 0),
 ])
 def test_other_text_after_a_big_amount_passes(text, quote, notes): assert check(quote, Source(text)).ok and len(check(quote, Source(text)).differences) == notes
+
+
+CLAIM_THEN_DENTAL = Source(["A member must report a claim within 30 days of returning home.", "Dental care is covered up to $500 in an emergency."])
+
+
+@pytest.mark.parametrize("answer", [
+    '<quote page="2">A member must report a claim within 30 days of returning home</quote>',
+    '<quote source="policy.pdf" page=2>A member must report a claim within 30 days of returning home</quote>',
+    '"A member must report a claim within 30 days of returning home"\nSource: page 2',
+    '"A member must report a claim within 30 days of returning home."\n- **Source:** Policy.pdf, p. 2',
+])
+def test_a_wrong_page_in_a_tag_or_a_source_line_is_caught(answer): assert [c.verdict for c in check_answer(answer, CLAIM_THEN_DENTAL)] == ["wrong page"]
+
+
+def test_each_tag_keeps_its_own_page():
+    answer = '<quote>Dental care is covered up to $500</quote>\n<quote page="1">A member must report a claim within 30 days</quote>\n<quote page="1">Dental care is covered up to $500</quote>'
+    assert [c.verdict for c in check_answer(answer, CLAIM_THEN_DENTAL)] == ["found", "found", "wrong page"]
+
+
+@pytest.mark.parametrize("answer", [
+    '"A member must report a claim within 30 days of returning home"\nSource: page 1', '<quote page="1">A member must report a claim within 30 days of returning home</quote>',
+    '"A member must report a claim within 30 days of returning home"\nSource: the policy. Dental care is on page 2.',
+])
+def test_a_right_page_in_a_tag_or_a_source_line_passes(answer): assert [c.verdict for c in check_answer(answer, CLAIM_THEN_DENTAL)] == ["found"]
+
+
+def test_text_after_verbatim_is_checked(): assert [c.verdict for c in check_answer("Verbatim: A member must report a claim within 60 days of returning home.", CLAIM_THEN_DENTAL)] == ["changed"]
