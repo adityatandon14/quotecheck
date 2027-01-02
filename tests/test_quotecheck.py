@@ -220,7 +220,7 @@ def test_what_the_quote_leaves_out_of_its_sentence_is_a_note(quote, source, note
 def test_no_note_for_a_not_in_another_part_of_the_sentence():
     notes = check("the insurer may end the cover", Source("If the member does not pay, the insurer may end the cover.")).differences
     assert notes == ['note: the sentence starts "If the member does not pay"']      # the condition is shown, but nothing says "not" applies to the quote
-    assert check("the insurer may end the cover", Source("Where the member does not pay, the insurer may end the cover.")).differences == []
+    assert check("the insurer may end the cover", Source("As the member does not pay, the insurer may end the cover.")).differences == []
 
 
 def test_words_that_appear_twice_are_honest_if_one_place_is():
@@ -733,3 +733,89 @@ def test_the_same_day_time_or_amount_written_another_way_matches(text, quote): a
     ("Notice must be given by 5 am on Friday.", "Notice must be given by 5:00 pm on Friday"), ("The insurer will pay $500 to members.", "The insurer will pay USD 500 to members"),
     ("The insurer will pay 500 euros to members.", "The insurer will pay $500 to members"), ("The fee is ₹500 for each member.", "The fee is 5000 rupees for each member")])
 def test_a_different_day_time_or_amount_still_fails(text, quote): assert not check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The fund made a return of -$3.2 million last year", "The fund made a return of $3.2 million last year"),
+    ("The fund made a return of −€40 last year", "The fund made a return of €40 last year"),
+    ("Net income was $(40) million last year", "Net income was $40 million last year"),
+    ("The fee is $12,50 for members each year", "The fee is $1250 for members each year"),      # a decimal comma
+])
+def test_a_lost_minus_or_decimal_comma_beside_money_fails(text, quote): assert check(quote, Source(text)).verdict == "changed" and check(text, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The fund made a return of -$40 last year", "The fund made a return of $-40 last year"),
+    ("The fee is $5–$10 for members each year", "The fee is $5-$10 for members each year"),
+    ("Members must pay 500 EUR for each claim", "Members must pay €500 for each claim"),
+    ("Members must pay €500 for each claim", "Members must pay 500 euros for each claim"),
+    ("Members must pay £500 for each claim", "Members must pay GBP 500 for each claim"),
+    ("The cap is ₹1,50,000 for each member", "The cap is ₹150000 for each member"),
+])
+def test_more_ways_to_write_an_amount_of_money_match(text, quote): assert check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The insurer will not pay. Dental care is covered in full by the state.", "the insurer will not pay dental care"),
+    ("The tenant may leave. If rent is late the landlord may sue.", "the tenant may leave, if rent is late"),
+    ("Cover stops at 65. Years of service count toward it.", "cover stops at 65 years of service"),
+])
+def test_two_sentences_run_together_fail(text, quote): assert check(quote, Source(text)).verdict == "misleading cut"
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The tenant may leave. If rent is late the landlord may sue.", "the tenant may leave. if rent is late"),
+    ("The tenant may leave. If rent is late the landlord may sue.", "The tenant may leave; if rent is late"),
+    ("The tenant may leave. The landlord may sue.", "The tenant may leave The landlord may sue"),      # the capital shows it
+    ("Under section 12. Claims must be sent by post.", "under section 12 claims must be sent by post"),
+    ("It was sold by Acme Ltd. Customers must pay the fee.", "sold by Acme Ltd. Customers must pay"),
+])
+def test_two_sentences_quoted_as_two_are_fine(text, quote): assert check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote, shows", [
+    ("Patients should avoid taking aspirin before surgery.", "taking aspirin before surgery", "avoid"),
+    ("Members must refrain from contacting the other side.", "contacting the other side", "refrain"),
+    ("Where the claim is over $500, the insurer may refuse it.", "the insurer may refuse it", "Where the claim"),
+    ("When the member is abroad, the insurer pays half the bill.", "the insurer pays half the bill", "When the member"),
+    ("In the event of war, the insurer may cancel the policy.", "the insurer may cancel the policy", "In the event"),
+    ("Was the insurer required to pay the claim? The court said no.", "the insurer required to pay the claim", "question"),
+])
+def test_a_condition_first_or_a_question_is_shown(text, quote, shows):
+    got = check(quote, Source(text)); assert got.ok and any(shows in d for d in got.differences)
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The insurer pays hospital bills. Is that enough?", "The insurer pays hospital bills"),
+    ("Was the insurer required to pay the claim?", "Was the insurer required to pay the claim?"),
+    ("Where to claim is on page 4. The insurer pays hospital bills.", "The insurer pays hospital bills"),
+])
+def test_a_question_or_a_where_elsewhere_shows_no_note(text, quote): assert check(quote, Source(text)).ok and not check(quote, Source(text)).differences
+
+
+def test_a_line_that_looks_like_a_page_header_can_still_be_quoted():
+    fees = Source([f"Policy schedule for every member\nThe fee for year {i} is ${463 + i * 37} a member.\nRoom rent is capped.\nPage {i}" for i in (1, 2, 3, 4)])
+    assert check("The fee for year 2 is $537 a member", fees, 2).ok
+    assert check("The fee for year 2 is $537 a member", fees, 3).verdict == "wrong page"
+    assert not check("The fee for year 2 is $574 a member", fees).ok
+    assert check("Policy schedule for every member", fees).ok
+
+
+TWO_PAGES = Source(["The insurer shall pay hospital bills in full.", "Members may appeal to the board within 30 days."])
+
+
+@pytest.mark.parametrize("answer", ['"{}" at page 1', '"{}" appears on page 1', '"{}" is found on page 1', '"{}", found on page 1', '"{}" {{page 1}}', '"{}"\n\n(page 1)', '"{}"\n— page 1',
+                                    '> {}\n>\n> — page 1', '> {}\n>\n> — Policy, page 1', '> {}\n\n— Policy, page 1', '> {}\n(page 1)', 'Page 1 says that "{}"', 'On page 1, the policy clearly says that "{}"', '"{}" | page 1'])
+def test_a_page_given_in_these_places_is_checked(answer):
+    assert [c.verdict for c in check_answer(answer.format("Members may appeal to the board within 30 days"), TWO_PAGES)] == ["wrong page"]
+    assert [c.verdict for c in check_answer(answer.replace("1", "2").format("Members may appeal to the board within 30 days"), TWO_PAGES)] == ["found"]
+
+
+def test_heavy_quote_marks_are_checked(): assert check_answer("❝Members may appeal to the board within 90 days❞", TWO_PAGES)[0].verdict == "changed"
+
+
+def test_a_page_line_for_the_next_quote_is_not_taken():
+    answer = '"The insurer shall pay hospital bills in full"\n\nPage 2:\n"Members may appeal to the board within 30 days"'
+    assert all(c.ok for c in check_answer(answer, TWO_PAGES))
+    answer = '> The insurer shall pay hospital bills in full\n\n(page 2) "Members may appeal to the board within 30 days"'
+    assert all(c.ok for c in check_answer(answer, TWO_PAGES))

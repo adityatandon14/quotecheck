@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from bisect import bisect_right
 from collections import Counter
+from functools import cached_property
 from pathlib import Path
 
 from .words import words
@@ -41,8 +42,10 @@ def read_text(path: str | Path) -> str:
 
 
 class Source:
-    def __init__(self, pages: list[str] | str, name: str = "source"):
-        self.name, self.pages = name, drop_repeats([pages] if isinstance(pages, str) else list(pages))
+    def __init__(self, pages: list[str] | str, name: str = "source", headers: bool = False):
+        given = [pages] if isinstance(pages, str) else list(pages)
+        self.name, self.pages = name, given if headers else drop_repeats(given)
+        self._given = None if self.pages == given else given
         self.text = "\n".join(self.pages)
         self._starts = [0]
         for p in self.pages[:-1]: self._starts.append(self._starts[-1] + len(p) + 1)
@@ -54,6 +57,11 @@ class Source:
         self.line = "\x1f" + "\x1f".join(w.text for w in self.words) + "\x1f"
         self._at, at = [], 0
         for w in self.words: self._at.append(at); at += len(w.text) + 1
+
+    @cached_property
+    def with_headers(self) -> "Source | None":
+        """The same pages with nothing taken out, or None if nothing was."""
+        return Source(self._given, self.name, headers=True) if self._given else None
 
     def page(self, word: int) -> int: return bisect_right(self._starts, self.words[word].start)
 
