@@ -12,7 +12,7 @@ Layout is ignored and meaning is kept. A line break doesn't matter. A missing "n
 | "one hundred and eighty", "180" and "thirty (30)", "30"; "31st March" and "31 March"; "1st" and "first"; "5 pm" and "5:00 pm" | a rating of A+ isn't an A, and B- isn't a B; 18+ isn't 18, and ~5% isn't 5% |
 | a list label or a citation mark left out of a quote, such as (a) or [12] | |
 | page headers and footers | "not", "must", "may", "only" |
-| commas in big numbers | powers: 10² isn't 102 |
+| commas or spaces in big numbers: 5,000 and 5 000 | powers: 10² isn't 102 |
 
 ## "...", half amounts and dropped conditions
 
@@ -27,3 +27,5 @@ A quote that stops inside an amount fails, such as "$5" from "$5 million", "30" 
 If the sentence is a question, starts with "if", "unless", "when", "where" or "previously", goes on with a condition such as "only if", "up to", "after", "without", "with prior approval", "resulting from", "to the extent" or "excluding", is followed by "However, ...", has a "no" a few words earlier, or has an "if" just before the quote, the quote passes with a warning. So does one that leaves out a word such as "prohibited", "refuses" or "excludes", or a limit such as "at least", "other than" or "limited to", one that stops before a unit or a year, such as "5" from "5 mg" or "3 March" from "3 March 2026", and one that follows "alleges", "claimed that" or "it is a myth that".
 
 It also passes with a warning if the words just before the quote make it less than a fact: "may", "could have", "plans to", "is expected to", "critics say", "little evidence that", or a heading such as "Not covered:". The same goes for a number the document has in brackets, such as (1,234), because accounts write a loss that way.
+
+A warning also shows if the quote stops before a second amount, such as "from 5%" when the document says "from 5% to 7%", or "30 days" when it goes on "(60 days for theft)", if it comes from an example, or if the sentence before says "This section is repealed".

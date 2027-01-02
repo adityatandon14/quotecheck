@@ -924,3 +924,34 @@ def test_an_old_rule_quoted_as_the_rule_is_shown(before):
 def test_ordinary_endings_like_those_show_no_note(more):
     c = check("The insurer will pay for surgery", Source(f"The insurer will pay for surgery{'' if more[0] in '.;' else ' '}{more}."))
     assert c.ok and not c.differences
+
+
+@pytest.mark.parametrize("text, quote, shows", [
+    ("The rate rose from 5% to 7% in April.", "The rate rose from 5%", "to 7%"),
+    ("The fee fell from $50 to $40 in April.", "The fee fell from $50", "to $40"),
+    ("The insurer must pay within 30 days (60 days for theft).", "The insurer must pay within 30 days", "60 days"),
+    ("The member pays a fee of $50 ($80 for families).", "The member pays a fee of $50", "$80"),
+    ("Example: the member shall pay a fee of $50 each year.", "the member shall pay a fee of $50 each year", "Example:"),
+    ("Draft wording: the member shall pay a fee of $50.", "the member shall pay a fee of $50", "Draft wording:"),
+    ("This section is repealed. The member shall pay a fee of $50.", "The member shall pay a fee of $50", "This section is repealed"),
+])
+def test_a_second_amount_an_example_or_a_repeal_is_shown(text, quote, shows):
+    c = check(quote, Source(text))
+    assert any(shows in d for d in c.differences)
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The insurer must pay within 30 days (see section 5).", "The insurer must pay within 30 days"),
+    ("Interest is paid at 5% to members in India.", "Interest is paid at 5%"),
+    ("Notice period: the member shall give 30 days.", "the member shall give 30 days"),
+    ("The old law was repealed in 2010 and replaced. Later on, much changed. The member shall pay a fee of $50.", "The member shall pay a fee of $50"),
+])
+def test_ordinary_wording_near_an_amount_shows_no_note(text, quote): assert check(quote, Source(text)).ok and not check(quote, Source(text)).differences
+
+
+@pytest.mark.parametrize("said, written", [("£5 000", "£5,000"), ("£5,000", "£5 000"), ("1 250 000 members", "1,250,000 members"), ("1,250,000 members", "1 250 000 members")])
+def test_big_numbers_written_with_spaces_or_commas_match(said, written): assert check(f"The plan covers {written} in all", Source(f"The plan covers {said} in all.")).ok
+
+
+@pytest.mark.parametrize("said, written", [("£5 000", "£5"), ("£5 000", "£50,000"), ("£5,000", "£5 001")])
+def test_part_of_a_number_written_with_spaces_still_fails(said, written): assert not check(f"The plan covers {written} in all", Source(f"The plan covers {said} in all.")).ok

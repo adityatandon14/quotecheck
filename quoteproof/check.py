@@ -37,6 +37,7 @@ SCALE = {"thousand": 10**3, "lakh": 10**5, "million": 10**6, "crore": 10**7, "bi
 UNITS = set("day days week weeks month months year years hour hours minute minutes am pm mg mcg g kg ml l km cm mm m mph kmh kb mb gb tb miles metres meters feet inches times bps basis working business calendar acres hectares micrograms milligrams grams kilograms kilometres kilometers millilitres milliliters litres liters tonnes percentage consecutive".split())
 # Limits an ellipsis can hide without a "not": "will pay ... $500" from "will pay at least $500".
 HIDDEN_LIMIT = re.compile(r"\b(?:at (?:least|most)|up to|(?:less|more|fewer) than|half|part of|limited to|restricted to|save (?:for|those|where|that|as)|business|working|partly|partially|sometimes|normally|usually|generally|maximum|minimum|other than|apart from|capped at|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|with (?:[a-z]+ ){0,3}(?:consent|approval|permission))\b")
+SECOND_AMOUNT = re.compile(r"%?\s+to\s+[$€£₹]?\d[\d.,]*\s*%?|%?\s*\((?:(?:or|but|and)\s+)?(?:[$€£₹]\s?\d[^()]{0,40}|\d[\d.,]*\s*(?:%|(?:hours?|days?|weeks?|months?|years?|working|business)\b)[^()]{0,40})\)", re.I)
 MAYBE = {"may", "might", "could", "should"}      # "The insurer ... pay", from "the insurer may pay"
 # The same limits just before a quote that starts with the amount, and what an amount at the end of a quote is counted in.
 SIZED = re.compile(r"(?:\bnot? )?\b(?:at (?:least|most)|(?:more|less|fewer|greater|higher|lower) than|up to|over|under|exceeding|about|around|approximately|roughly|nearly|almost|(?:maximum|minimum)(?: of)?)$")
@@ -229,7 +230,7 @@ def _before(source: Source, first: int) -> list[str]:
     clear, commas = True, 0                                                            # no comma yet between here and the quote
     for i in range(first - 1, max(-1, first - 40), -1):
         between = source.text[w[i].end:w[i + 1].start]
-        if i + 1 in source.bullets or re.search(r"[.;:!?]", between): return _under_heading(source, i) if re.match(r":\s", between) else _opens_with(source, i + 1, first)
+        if i + 1 in source.bullets or re.search(r"[.;:!?]", between): return _under_heading(source, i) if re.match(r":\s", between) else _repealed(source, i) or _opens_with(source, i + 1, first)
         aside = "," in between and w[i].text in ("not", "never")                       # "shall not, in any event, pay"
         commas += "," in between; clear = not commas
         aside = aside or commas == 2 and w[i].text in ("no", "neither", "none", "nobody", "nothing")      # "No claim, however small, will be paid"
@@ -242,7 +243,17 @@ def _under_heading(source: Source, last: int) -> list[str]:
     """ "Not covered: loss from flood". `last` is the word before the colon."""
     w, begin = source.words, last
     while begin and last - begin < 8 and not re.search(r"[.;:!?\n]", source.text[w[begin - 1].end:w[begin].start]): begin -= 1
-    return [f'note: it follows "{source.original(begin, last)}:"'] if last - begin < 8 and any(negative(x.text) or x.text.startswith(("exclu", "exempt")) for x in w[begin:last + 1]) else []
+    return [f'note: it follows "{source.original(begin, last)}:"'] if last - begin < 8 and any(negative(x.text) or x.text.startswith(("exclu", "exempt", "example", "hypothe", "draft")) for x in w[begin:last + 1]) else []
+
+
+REPEALED = re.compile(r"(?:this|the (?:following|next)) .{0,40}\b(?:(?:is|are|was|were|been) (?:now )?(?:repealed|superseded|revoked|withdrawn|deleted|void|suspended)|no longer (?:applies|apply|valid|in force))$")
+
+
+def _repealed(source: Source, last: int) -> list[str]:
+    """ "This section is repealed. The member shall pay". `last` is the word that ends the sentence before the quote's own."""
+    w, begin = source.words, last
+    while begin and last - begin < 12 and not re.search(r"[.;:!?]", source.text[w[begin - 1].end:w[begin].start]): begin -= 1
+    return [f'note: the sentence before it says "{source.original(begin, last)}"'] if REPEALED.fullmatch(" ".join(x.text for x in w[begin:last + 1])) else []
 
 
 def _opens_with(source: Source, start: int, first: int) -> list[str]:
@@ -264,6 +275,8 @@ def _after(source: Source, last: int) -> list[str]:
         return [f'note: the sentence goes on "{source.original(last, last + 1)}"']      # "3 March" from "3 March 2026"
     if last + 1 < len(w) and (w[last].text[-1].isdigit() or w[last].text == "%") and (between.strip() == "/" and w[last + 1].text.isalpha() or re.fullmatch(r"[ \t\u00a0]*\n?[ \t]*\(?", between) and RATE.match(" ".join(x.text for x in w[last + 1:last + 3]))):
         return [f'note: the sentence goes on "{source.original(last, min(last + 2, len(w) - 1))}"']
+    if (w[last].text[-1].isdigit() or w[last].text in UNITS | {"%"}) and (m := SECOND_AMOUNT.match(source.text, w[last].end)):      # "from 5% to 7%", or "30 days (60 days for theft)"
+        return [f'note: the sentence goes on "{" ".join(m[0].split())}"']
     if between and (w[last + 1].text in TAKES_BACK and re.search(r"[.;]", between) or w[last + 1].text in CONDITIONS and re.fullmatch(r"\s*;\s*", between)):      # "We pay hospital bills. However, room rent is not covered."
         return [f'note: the next part starts "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     if last + 1 < len(w) and _limit(source, last + 1) and not re.search(r"[.;:!?]", between):
@@ -399,6 +412,7 @@ def _other_amounts(pieces: list[list[str]]):
     plain = lambda n: format(n.normalize(), "f")
     ways = [re.sub(rf"(?<![^ \x1e])(\d+(?:\.\d+)?) ({'|'.join(SCALE)})(?![^ \x1e])", lambda m: plain(Decimal(m[1]) * SCALE[m[2]]), text)]
     ways += [re.sub(r"(?<![^ \x1e])\d{4,}(?![^ \x1e])", lambda m: f"{plain(Decimal(m[0]) / n)} {name}" if int(m[0]) >= n else m[0], ways[0]) for name, n in SCALE.items()]
+    ways += [re.sub(r"(?<![^ \x1e])\d{4,}(?![^ \x1e])", lambda m: f"{int(m[0]):,}".replace(",", " "), text), re.sub(r"(?<![^ \x1e])[1-9]\d{0,2}(?: \d{3})+(?![^ \x1e])", lambda m: m[0].replace(" ", ""), text)]      # 5,000 and 5 000
     ways += [re.sub(rf"(?<![^ \x1e]){a}(?![^ \x1e])", b, text) for a, b in OTHER_FORMS]
     return [[p.split(" ") for p in x.split("\x1e")] for x in dict.fromkeys(ways) if x != text]
 
