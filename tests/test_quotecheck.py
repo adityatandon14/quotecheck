@@ -955,3 +955,48 @@ def test_big_numbers_written_with_spaces_or_commas_match(said, written): assert 
 
 @pytest.mark.parametrize("said, written", [("£5 000", "£5"), ("£5 000", "£50,000"), ("£5,000", "£5 001")])
 def test_part_of_a_number_written_with_spaces_still_fails(said, written): assert not check(f"The plan covers {written} in all", Source(f"The plan covers {said} in all.")).ok
+
+
+@pytest.mark.parametrize("text, quote, shows", [
+    ("It is unlawful to record a call without consent.", "to record a call without consent", "unlawful"),
+    ("It is illegal to sell alcohol to minors in this state.", "to sell alcohol to minors in this state", "illegal"),
+    ("The insurer has yet to pay the claim in full.", "pay the claim in full", "yet to"),
+    ("The insurer has yet to pay the claim in full.", "to pay the claim in full", "yet"),
+    ("The seller forgot to disclose the defect in writing.", "disclose the defect in writing", "forgot to"),
+    ("The seller is said to have disclosed the defect in writing.", "have disclosed the defect in writing", "said to"),
+    ("The plaintiff contends that the brakes had failed before the crash.", "the brakes had failed before the crash", "contends that"),
+    ("The seller falsely stated that the roof was new in 2020.", "the roof was new in 2020", "falsely stated that"),
+    ("According to the plaintiff, the brakes had failed before the crash.", "the brakes had failed before the crash", "According to the plaintiff"),
+    ("Tenants can keep pets with the landlord's written consent.", "Tenants can keep pets", "with the landlord's"),
+    ("Nearly half of patients recovered fully.", "half of patients recovered fully", "Nearly"),
+])
+def test_unlawful_not_done_yet_and_one_sides_story_are_shown(text, quote, shows):
+    c = check(quote, Source(text))
+    assert any(shows in d for d in c.differences)
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("It is lawful to record a call with one party present.", "to record a call with one party present"),
+    ("According to section 5, the member shall pay a fee of $50.", "the member shall pay a fee of $50"),
+    ("The report stated that the roof was new in 2020.", "the roof was new in 2020"),
+    ("The rules are clear, yet the member shall pay a fee of $50.", "the member shall pay a fee of $50"),
+])
+def test_ordinary_lead_ins_show_no_note(text, quote): assert check(quote, Source(text)).ok and not check(quote, Source(text)).differences
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("He earned £30k–£40k a year.", "He earned £30k"),
+    ("The fund raised $5m-$10m in May.", "The fund raised $5m"),
+    ("The fund raised $5 million - $10 million in May.", "The fund raised $5 million"),
+    ("The share of staff who left was 30%–40% in May.", "The share of staff who left was 30%"),
+])
+def test_half_of_a_range_with_a_unit_on_both_sides_fails(text, quote): assert not check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote, notes", [
+    ("The fund grew from $5 million to $10 million in May.", "The fund grew from $5 million", 1),
+    ("He earned £30k—more than most.", "He earned £30k", 0),
+    ("The fund raised $5 million - 20 backers joined.", "The fund raised $5 million", 0),
+    ("He earned £30k–£40k a year.", "He earned £30k–£40k a year", 0),
+])
+def test_other_text_after_a_big_amount_passes(text, quote, notes): assert check(quote, Source(text)).ok and len(check(quote, Source(text)).differences) == notes
