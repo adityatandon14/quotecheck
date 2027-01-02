@@ -824,7 +824,7 @@ def test_a_page_line_for_the_next_quote_is_not_taken():
 def test_keep_says_so_when_it_cannot_write_the_claims(tmp_path, capsys):
     (tmp_path / "s.txt").write_text("Claims must be made within 30 days."); (tmp_path / "a.txt").write_text('"Claims must be made within 30 days"'); (tmp_path / "a.json").write_text('[{"quote": "Claims must be made within 30 days"}]')
     source, kept = ["--source", str(tmp_path / "s.txt"), "--keep"], tmp_path / "kept.json"
-    assert main([str(tmp_path / "a.txt"), *source, str(kept)]) == 2 and "JSON" in capsys.readouterr().err and not kept.exists()
+    assert main([str(tmp_path / "a.txt"), *source, str(kept)]) == 2 and ".json" in capsys.readouterr().err and not kept.exists()
     assert main([str(tmp_path / "a.json"), *source, str(tmp_path / "missing" / "kept.json")]) == 2 and "can't write" in capsys.readouterr().err
 
 
