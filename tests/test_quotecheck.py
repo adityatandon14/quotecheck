@@ -526,3 +526,27 @@ def test_the_same_date_or_amount_written_another_way_passes(text, quote): assert
     ("The limit is $5 million for each event.", "The limit is $500,000 for each event"), ("Claims must be filed by 31st March 2027.", "Claims must be filed by 21 March 2027"),
     ("The 3rd claim in a year is reviewed.", "The 3 claim in a year is reviewed")])
 def test_a_different_date_or_amount_still_fails(text, quote): assert not check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("more", [
+    " to the extent permitted by law.", " to the extent that funds are available.", " solely in India.", " exclusively at network hospitals.", " without prior notice.", " in the event of an accident.", " in case of an accident.",
+    " on condition that premiums are paid.", " on the condition that premiums are paid.", " insofar as they are reasonable.", " assuming the claim is valid.", " during the policy term.", " at 80% of cost.", " in excess of $500.", " above $500.", " exceeding Rs 500.",
+    " at the discretion of the insurer.", " or $500, whichever is lower.", ", whichever is lower.", " capped at $500.", ", limited to $500.", " with the exception of dental bills.", ", barring dental bills.", " net of the deductible.", " in part."])
+def test_limits_that_follow_a_quote_are_shown(more):
+    c = check("The insurer will pay hospital bills", Source("The insurer will pay hospital bills" + more)); assert c.ok and any("goes on" in d for d in c.differences)
+
+
+@pytest.mark.parametrize("more", [" in India.", " at network hospitals.", " on time.", " in the member's name.", " over the counter.", " to the hospital.", ". Without a receipt, call us.", "\nDuring your stay\nKeep receipts.", " above all."])
+def test_ordinary_endings_are_not_limits(more):
+    c = check("The insurer will pay hospital bills", Source("The insurer will pay hospital bills" + more)); assert c.ok and not c.differences
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("We will pay if the member has paid all premiums.", "the member has paid all premiums"), ("We will pay if the member has paid all premiums.", "member has paid all premiums"), 
+    ("We will pay provided that the member has paid all premiums.", "the member has paid all premiums"), ("We check whether the member has paid all premiums.", "the member has paid all premiums")])
+def test_a_condition_quoted_as_a_fact_is_shown(text, quote):
+    c = check(quote, Source(text)); assert c.ok and "just before the quote" in c.differences[0]
+
+
+@pytest.mark.parametrize("text", ["If in doubt, call us. The member has paid all premiums.", "We asked if anyone knew: the member has paid all premiums.", "The plan provided by us says that the member has paid all premiums."])
+def test_a_condition_elsewhere_is_not_shown(text): assert not check("the member has paid all premiums", Source(text)).differences

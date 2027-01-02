@@ -18,9 +18,10 @@ NEGATIVE = set("no not never non none neither nor cannot without except unless e
 TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive|unable$|ineligib|fail(?:s|ed)?$|reject|ceas(?:e|es|ed)$|void$)")
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
 LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but", "excluding", "however", "although", "though"}
-GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
+GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while", "without", "solely", "exclusively", "insofar", "assuming", "during", "whichever", "barring"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
 LIMIT_PAIRS = {("save", "as"), ("at", "its"), ("for", "up"), ("to", "a"), ("for", "a"), ("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
                ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
+LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part)\b")
 TAKES_BACK = {"however", "but", "except", "unless"}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
@@ -99,7 +100,8 @@ def _limit(source: Source, i: int) -> bool:
     if source.words[i].text == "or" and i and (amount(i - 1) or source.words[i - 1].text == "%") and (amount(i + 1) or i + 1 < len(source.words) and source.words[i + 1].text in MONEY): return True
     next_two = tuple(w.text for w in source.words[i:i + 2])
     if next_two in (("to", "a"), ("for", "a")): return i + 2 < len(source.words) and source.words[i + 2].text in ("maximum", "minimum", "limit", "total")
-    return source.words[i].text in GOES_ON or next_two in LIMIT_PAIRS
+    if source.words[i].text == "or" and any(w.text == "whichever" for w in source.words[i:i + 8]): return True
+    return source.words[i].text in GOES_ON or next_two in LIMIT_PAIRS or bool(LIMIT_PHRASE.match(" ".join(w.text for w in source.words[i:i + 6])))
 
 
 def _half_number(source: Source, first: int) -> str | None:
@@ -181,6 +183,9 @@ def _before(source: Source, first: int) -> list[str]:
         begin = lead
         while begin and lead - begin < 15 and not re.search(r"[.;:!?]", source.text[w[begin - 1].end:w[begin].start]): begin -= 1
         if any(negative(x.text) or x.text.startswith(("exclu", "exempt")) for x in w[begin:lead + 1]): return [f'note: the list it comes from starts "{source.original(begin, lead)}"']
+    near = first - 2 if first > 1 and w[first - 1].text in ("the", "a", "an", "that") else first - 1
+    if near >= 0 and w[near].text in CONDITIONS | {"whether"} and (w[near].text != "provided" or w[first - 1].text == "that") and not re.search(r"[.;:!?,]", source.text[w[near].end:w[first].start]):
+        return [f'note: just before the quote it says "{source.original(near, first - 1)}"']      # "if the member has paid" isn't "the member has paid"
     clear = True                                                                       # no comma yet between here and the quote
     for i in range(first - 1, max(-1, first - 40), -1):
         between = source.text[w[i].end:w[i + 1].start]
