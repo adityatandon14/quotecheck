@@ -412,3 +412,26 @@ def test_a_page_about_something_else_is_not_used(answer, source): assert all(c.o
     "„A member must report a claim within 60 days“", "&quot;A member must report a claim within 60 days&quot;",
     "1. > A member must report a claim within 60 days", "- > A member must report a claim within 60 days\n- > other"])
 def test_more_quote_marks_are_checked(answer, source): assert check_answer(answer, source)[0].verdict == "changed"
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The limit per claim is 1 000 000 euros.", "The limit per claim is 1"), ("The limit per claim is 50\u00a0000 euros.", "The limit per claim is 50"),
+    ("You must be between 18 and 65 years old.", "You must be between 18"), ("The fee is between $20 and $60 a month.", "The fee is between $20")])
+def test_part_of_a_spaced_number_or_a_range_fails(text, quote): assert check(quote, Source(text)).verdict == "misleading cut"
+
+
+@pytest.mark.parametrize("text, quote, note", [
+    ("The insurer is prohibited from sharing your medical data.", "The insurer is ... sharing your medical data", "prohibited"),
+    ("The insurer refuses to cover losses caused by war or riot.", "The insurer ... cover losses caused by war", "refuses"),
+    ("Cover includes theft and excludes loss by negligence.", "Cover includes ... loss by negligence", "excludes"),
+    ("The insurer is exempt from paying claims made after expiry.", "paying claims made after expiry", "exempt from"),
+    ("It is false that the insurer covers flood damage.", "the insurer covers flood damage", "false that"),
+    ("The deductible is Rs 5,000 or 10% of the claim, whichever is higher.", "The deductible is Rs 5,000", "or 10%")])
+def test_words_that_turn_the_meaning_round_are_shown(text, quote, note):
+    c = check(quote, Source(text)); assert c.ok and any(note in d for d in c.differences)
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("Section 12 300 people attended the hearing.", "attended the hearing. Section 12"), ("See page 12 300 members were covered.", "See page 12 300 members"),
+    ("Travel between cities is covered up to 500 km.", "Travel between cities is covered")])
+def test_ordinary_numbers_next_to_each_other_are_left_alone(text, quote): assert check(quote, Source(text)).verdict != "misleading cut"

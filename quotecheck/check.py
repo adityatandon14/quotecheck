@@ -13,6 +13,8 @@ from .words import MONEY, words
 FOUND, SHORTENED, CUT, CHANGED, WRONG_PAGE, MISSING, TOO_SHORT = "found", "shortened", "misleading cut", "changed", "wrong page", "not in source", "too short"
 GOOD = {FOUND, SHORTENED}
 NEGATIVE = set("no not never non none neither nor cannot without except unless excluding nothing nobody nowhere hardly rarely seldom barely scarcely".split())
+# Verbs that turn the sentence round without a "not": "is prohibited from sharing", "excludes loss by negligence".
+TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive)")
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
 LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but"}      # the sentence goes on to say when it holds
 LIMIT_PAIRS = {("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
@@ -78,7 +80,11 @@ def _cut_at_not(source: Source, first: int, last: int) -> str | None:
     return None
 
 
-def _limit(source: Source, i: int) -> bool: return source.words[i].text in LIMITS or tuple(w.text for w in source.words[i:i + 2]) in LIMIT_PAIRS
+def _limit(source: Source, i: int) -> bool:
+    """ "only if", "up to", or a second amount: "$500 or 10% of the claim, whichever is higher"."""
+    amount = lambda k: k < len(source.words) and source.words[k].text[0].isdigit()
+    if source.words[i].text == "or" and i and (amount(i - 1) or source.words[i - 1].text == "%") and (amount(i + 1) or i + 1 < len(source.words) and source.words[i + 1].text in MONEY): return True
+    return source.words[i].text in LIMITS or tuple(w.text for w in source.words[i:i + 2]) in LIMIT_PAIRS
 
 
 def _half_number(source: Source, first: int) -> str | None:
@@ -95,6 +101,12 @@ def _half_number(source: Source, first: int) -> str | None:
 def _cut_number(source: Source, last: int) -> str | None:
     """A quote or a piece of one that stops inside an amount: "$5" from "$5 million", or "30" from "30%" or "30 to 60"."""
     w = source.words
+    if w[last].text[-1].isdigit():
+        if m := re.match(r"(?:[\u00a0\u202f ]\d{3})+(?![\d.,]*\d)", source.text[w[last].end:]):      # 1 000 000, the way French and Swiss texts write it
+            sure = len(m[0]) > 4 or m[0][0] != " " or last and w[last - 1].text in MONEY
+            if sure and len(w[last].text) <= 3: return f'the number goes on: "{source.text[w[last].start:w[last].end] + m[0]}"'
+        if last > 1 and w[last - 1].text == "between" or last > 2 and w[last - 2].text == "between" and w[last - 1].text in MONEY:
+            return f'the range goes on: "{source.original(last - 1, min(last + 2, len(w) - 1))}"'
     if last + 2 < len(w) and w[last].text[-1].isdigit():
         joined = source.text[w[last].end:w[last + 1].start].strip(); to = last + 1 + (w[last + 1].text == "to")
         end = to + (w[to].text in MONEY)
@@ -158,6 +170,7 @@ def _before(source: Source, first: int) -> list[str]:
         if i + 1 in source.bullets or re.search(r"[.;:!?]", between): return _opens_with(source, i + 1, first)
         aside = "," in between and w[i].text in ("not", "never")                       # "shall not, in any event, pay"
         clear = clear and "," not in between
+        if first - i < 5 and clear and TURNS.match(w[i].text): return [f'note: just before the quote it says "{source.original(i, first - 1)}"']
         if first - i < 13 and (clear or aside) and negative(w[i].text): return [f'note: just before the quote it says "{source.original(i, first - 1)}"']      # "No such" in "No such claim will be paid"
     return _opens_with(source, 0, first) if first < 40 else []
 
@@ -241,7 +254,8 @@ def _judge(quote: str, source: Source, first: int, ends: list[int]) -> Check:
     if lost := [w for w in hidden if negative(w)]: return Check(quote, CUT, where, text, [f'the part left out contains "{lost[0]}"'])
     joins = [_joins_sentences(source, a, b) for a, b in gaps]
     if any(joins) and not SHOWS_STOP.search(quote): return Check(quote, CUT, where, text, ['the "..." joins parts of two different sentences'])
-    limits = [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1] or ['note: the "..." skips to a later sentence'] * any(joins)
+    turned = [f'note: the part left out contains "{w}"' for w in hidden if TURNS.match(w)][:1]
+    limits = turned or [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1] or ['note: the "..." skips to a later sentence'] * any(joins)
     if numbers := [source.original(i, i) for a, b in gaps for i in range(a + 1, b) if source.words[i].text[0].isdigit() and i not in source.labels]:
         limits.append(f'note: the part left out has other numbers in it: {", ".join(numbers[:3])}')
     return Check(quote, FOUND if len(ends) == 1 else SHORTENED, where, text, limits + _condition(source, first, ends[-1]))
