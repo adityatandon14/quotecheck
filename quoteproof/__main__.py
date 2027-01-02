@@ -1,4 +1,4 @@
-"""quotecheck ANSWER --source DOCUMENT: check that every quote in an answer is really in the document.
+"""quoteproof ANSWER --source DOCUMENT: check that every quote in an answer is really in the document.
 
 ANSWER is text, or a JSON list of {"claim": ..., "quote": ..., "page": ...}. With JSON, --keep writes only the claims that passed.
 """
@@ -15,20 +15,20 @@ from .source import read_text
 
 
 def main(argv: list[str] | None = None) -> int:
-    a = argparse.ArgumentParser(prog="quotecheck", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a = argparse.ArgumentParser(prog="quoteproof", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("answer"); a.add_argument("--source", required=True, help="a .txt, .md or .pdf file")
     a.add_argument("--keep", metavar="FILE", help="write the claims that passed (JSON answers only)")
     o = a.parse_args(argv)
     for f in (o.answer, o.source):
-        if not Path(f).is_file(): print(f"quotecheck: no such file: {f}", file=sys.stderr); return 2
-    if o.keep and not o.answer.endswith(".json"): print("quotecheck: --keep needs an answer saved as a .json file", file=sys.stderr); return 2
+        if not Path(f).is_file(): print(f"quoteproof: no such file: {f}", file=sys.stderr); return 2
+    if o.keep and not o.answer.endswith(".json"): print("quoteproof: --keep needs an answer saved as a .json file", file=sys.stderr); return 2
     try: source, text, claims = Source.from_file(o.source), read_text(o.answer), None
-    except ValueError as e: print(f"quotecheck: {e}", file=sys.stderr); return 2
-    if not source.words: print(f"quotecheck: {o.source} has no text in it. A scanned PDF needs text recognition first.", file=sys.stderr); return 2
+    except ValueError as e: print(f"quoteproof: {e}", file=sys.stderr); return 2
+    if not source.words: print(f"quoteproof: {o.source} has no text in it. A scanned PDF needs text recognition first.", file=sys.stderr); return 2
     if o.answer.endswith(".json"):
         try: claims = json.loads(text)
-        except json.JSONDecodeError as e: print(f"quotecheck: {o.answer} isn't valid JSON: {e}", file=sys.stderr); return 2
-        if not isinstance(claims, list) or not all(isinstance(c, dict) for c in claims): print(f'quotecheck: {o.answer} must be a list like [{{"claim": ..., "quote": ..., "page": ...}}]', file=sys.stderr); return 2
+        except json.JSONDecodeError as e: print(f"quoteproof: {o.answer} isn't valid JSON: {e}", file=sys.stderr); return 2
+        if not isinstance(claims, list) or not all(isinstance(c, dict) for c in claims): print(f'quoteproof: {o.answer} must be a list like [{{"claim": ..., "quote": ..., "page": ...}}]', file=sys.stderr); return 2
         results = [check(str(c.get("quote") or ""), source, page_number(c.get("page"))) for c in claims]
     else: results = check_answer(text, source)
     for r in results:
@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     if not results: print("Nothing was checked: the answer has no quotes of 4 words or more.", file=sys.stderr)
     if o.keep:
         try: Path(o.keep).write_text(json.dumps([c for c, r in zip(claims, results) if r.ok], indent=1, ensure_ascii=False), encoding="utf-8")
-        except OSError as e: print(f"quotecheck: can't write {o.keep}: {e.strerror}", file=sys.stderr); return 2
+        except OSError as e: print(f"quoteproof: can't write {o.keep}: {e.strerror}", file=sys.stderr); return 2
     return int(bad > 0)
 
 

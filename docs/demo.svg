@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" width="860" height="310" role="img" aria-label="quotecheck finds a changed number and a hidden not in an AI answer">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" width="860" height="310" role="img" aria-label="quoteproof finds a changed number and a hidden not in an AI answer">
 <rect width="860" height="310" rx="10" fill="#0d1117" stroke="#30363d"/>
 <path d="M0 40H860" stroke="#30363d"/>
 <circle cx="24" cy="20" r="6" fill="#484f58"/>
 <circle cx="44" cy="20" r="6" fill="#484f58"/>
 <circle cx="64" cy="20" r="6" fill="#484f58"/>
-<text x="430.0" y="25" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13">quotecheck</text>
+<text x="430.0" y="25" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13">quoteproof</text>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14.5" xml:space="preserve">
-<text x="28" y="70"><tspan fill="#8b949e">$ </tspan><tspan fill="#e6edf3">python -m quotecheck example/answer.md --source example/policy.txt</tspan></text>
+<text x="28" y="70"><tspan fill="#8b949e">$ </tspan><tspan fill="#e6edf3">python -m quoteproof example/answer.md --source example/policy.txt</tspan></text>
 <text x="28" y="96"><tspan fill="#e6edf3"></tspan></text>
 <text x="28" y="122"><tspan fill="#ff7b72" font-weight="700">BAD  changed on page 1: </tspan><tspan fill="#e6edf3">a member must report a claim within </tspan><tspan fill="#ff7b72" font-weight="700">60</tspan><tspan fill="#e6edf3"> days</tspan></text>
 <text x="28" y="148"><tspan fill="#8b949e">       source says:        </tspan><tspan fill="#e6edf3">A member must report a claim within </tspan><tspan fill="#7ee787" font-weight="700">30</tspan><tspan fill="#e6edf3"> days</tspan></text>

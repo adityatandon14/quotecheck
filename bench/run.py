@@ -1,6 +1,6 @@
 """Alters real quotes in known ways and counts mistakes: false quotes let through, and honest quotes thrown out.
 
-63b.pdf was used while writing quotecheck. 63a.pdf and 63c.pdf were kept aside until the end.
+63b.pdf was used while writing quoteproof. 63a.pdf and 63c.pdf were kept aside until the end.
 Two common shortcuts run on the same quotes: a plain text search, and fuzzy matching that accepts 90% similar.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 from rapidfuzz import fuzz
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from quotecheck import Source, check  # noqa: E402
+from quoteproof import Source, check  # noqa: E402
 
 HERE = Path(__file__).parent
 OPPOSITE = {"shall": "may", "may": "shall", "should": "shall", "all": "some", "any": "some", "before": "after", "after": "before", "more": "less", "least": "most", "only": "also", "both": "either", "required": "allowed", "valid": "invalid", "verifier": "subscriber", "subscriber": "verifier", "user": "verifier", "online": "offline", "high": "low", "low": "high", "increase": "reduce", "reduce": "increase"}
@@ -69,7 +69,7 @@ def run(names: list[str], show: int = 0) -> dict:
     for name in names:
         source, rng = Source.from_file(HERE / f"{name}.pdf"), random.Random(7)
         lines = (HERE / f"{name}.txt").read_text().splitlines(); plain = flat(source.text); every = {flat(x) for x in lines}
-        methods = {"plain search": lambda q: flat(q) in plain, "fuzzy 90%": lambda q: fuzz.partial_ratio(flat(q), plain) >= 90, "quotecheck": lambda q: check(q, source).ok}
+        methods = {"plain search": lambda q: flat(q) in plain, "fuzzy 90%": lambda q: fuzz.partial_ratio(flat(q), plain) >= 90, "quoteproof": lambda q: check(q, source).ok}
         for honest, kinds in ((False, FALSE), (True, HONEST)):
             for kind, make in kinds.items():
                 picked = rng.sample(lines, len(lines)); used = 0
@@ -79,12 +79,12 @@ def run(names: list[str], show: int = 0) -> dict:
                     used += 1
                     for m, accepts in methods.items():
                         wrong = accepts(q) != honest; c = score[(honest, kind)][m]; c[0] += wrong; c[1] += 1
-                        if wrong and m == "quotecheck" and show > 0: show -= 1; r = check(q, source); print(f"  {'threw out honest' if honest else 'let through false'} [{kind}] {r.verdict} {r.differences[:2]}\n     {q[:230]}")
+                        if wrong and m == "quoteproof" and show > 0: show -= 1; r = check(q, source); print(f"  {'threw out honest' if honest else 'let through false'} [{kind}] {r.verdict} {r.differences[:2]}\n     {q[:230]}")
     return score
 
 
 def table(score) -> str:
-    methods = ["plain search", "fuzzy 90%", "quotecheck"]; out = []
+    methods = ["plain search", "fuzzy 90%", "quoteproof"]; out = []
     for honest, title in ((False, "False quotes let through"), (True, "Honest quotes thrown out")):
         out += [f"| {title} | " + " | ".join(methods) + " |", "|---|" + "---|" * len(methods)]; total = {m: [0, 0] for m in methods}
         for (h, kind), row in score.items():

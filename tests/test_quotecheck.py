@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from quotecheck import Source, check, check_answer
-from quotecheck.__main__ import main
-from quotecheck.check import page_number
+from quoteproof import Source, check, check_answer
+from quoteproof.__main__ import main
+from quoteproof.check import page_number
 
 EXAMPLE = Path(__file__).parent.parent / "example"
 PAGES = ["Policy 7\nA member must report a claim within 30 days. The insurer shall not refuse a claim solely because it was re-\nported late, unless the delay caused harm.\nPage 1",
@@ -102,7 +102,7 @@ def test_a_page_written_as_text_works(tmp_path, page, code):
 @pytest.mark.parametrize("text", ["{bad", '{"claims": []}', '["just text"]'])
 def test_json_of_the_wrong_shape_is_a_clear_error(tmp_path, capsys, text):
     (tmp_path / "a.json").write_text(text)
-    assert main([str(tmp_path / "a.json"), "--source", str(EXAMPLE / "policy.txt")]) == 2 and "quotecheck:" in capsys.readouterr().err
+    assert main([str(tmp_path / "a.json"), "--source", str(EXAMPLE / "policy.txt")]) == 2 and "quoteproof:" in capsys.readouterr().err
 
 
 def test_says_so_when_there_was_nothing_to_check(tmp_path, capsys):

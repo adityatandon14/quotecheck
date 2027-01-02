@@ -1,14 +1,14 @@
-# quotecheck
+# quoteproof
 
-[![tests](https://github.com/adityatandon14/quotecheck/actions/workflows/test.yml/badge.svg)](https://github.com/adityatandon14/quotecheck/actions/workflows/test.yml)
+[![tests](https://github.com/adityatandon14/quoteproof/actions/workflows/test.yml/badge.svg)](https://github.com/adityatandon14/quoteproof/actions/workflows/test.yml)
 
 Checks that every quote in an AI answer really appears in the source document.
 
-[![The document says 30 days and the AI's quote says 60. Fuzzy matching believes the quote because it's 98% alike. quotecheck catches it](docs/example.png)](https://adityatandon14.github.io/quotecheck/)
+[![The document says 30 days and the AI's quote says 60. Fuzzy matching believes the quote because it's 98% alike. quoteproof catches it](docs/example.png)](https://adityatandon14.github.io/quoteproof/)
 
-**[Live demo](https://adityatandon14.github.io/quotecheck/)**, in your browser. Nothing you paste leaves it.
+**[Live demo](https://adityatandon14.github.io/quoteproof/)**, in your browser. Nothing you paste leaves it.
 
-An AI reads a policy and says you have 60 days to claim, with a quote and a page number. The policy says 30. The quote looks like proof, so nobody opens the document. quotecheck does, and it says exactly what was changed. It doesn't use AI, so it gives the same result every time.
+An AI reads a policy and says you have 60 days to claim, with a quote and a page number. The policy says 30. The quote looks like proof, so nobody opens the document. quoteproof does, and it says exactly what was changed. It doesn't use AI, so it gives the same result every time.
 
 ## Results
 
@@ -18,20 +18,20 @@ I altered 772 real quotes to change what they mean, and kept 1,000 honest ones.
 |---|---|---|
 | Plain text search | 0 of 772 | 726 of 1,000 |
 | Fuzzy matching at 90% | 573 of 772 | 200 of 1,000 |
-| **quotecheck** | **0 of 772** | **4 of 1,000** |
+| **quoteproof** | **0 of 772** | **4 of 1,000** |
 
 On the first run one false quote got through. That's fixed, and the table shows the result after the fix. [How the test was done](docs/test.md)
 
 ## Use it
 
 ```
-pip install git+https://github.com/adityatandon14/quotecheck
+pip install git+https://github.com/adityatandon14/quoteproof
 ```
 
 Ask the model for a quote with every claim, then keep only the claims whose quote is real:
 
 ```python
-from quotecheck import Source, check
+from quoteproof import Source, check
 
 source = Source.from_file("policy.pdf")
 claims = [c for c in model_answer if check(c["quote"], source, page=c["page"]).ok]
@@ -40,8 +40,8 @@ claims = [c for c in model_answer if check(c["quote"], source, page=c["page"]).o
 Or check a whole answer from the command line:
 
 ```
-git clone https://github.com/adityatandon14/quotecheck && cd quotecheck
-python -m quotecheck example/answer.md --source example/policy.txt
+git clone https://github.com/adityatandon14/quoteproof && cd quoteproof
+python -m quoteproof example/answer.md --source example/policy.txt
 ```
 
 ```
@@ -61,7 +61,7 @@ BAD  not in source: members may appeal to an independent reviewer free of charge
 5 quotes checked, 4 bad.
 ```
 
-It exits with 1 if any quote is bad, so it can stop a build. Text files need nothing else. PDFs need `pip install pypdf`. The `quotecheck` on PyPI is a different project with the same name.
+It exits with 1 if any quote is bad, so it can stop a build. Text files need nothing else. PDFs need `pip install pypdf`.
 
 ## What counts as the same
 
@@ -79,6 +79,6 @@ Line breaks, capitals, curly quotes and page headers are ignored. Numbers, units
 
 The test documents are from [NIST SP 800-63-3](https://github.com/usnistgov/800-63-3), republished courtesy of the National Institute of Standards and Technology.
 
-Problems I haven't solved are in the [issues](https://github.com/adityatandon14/quotecheck/issues).
+Problems I haven't solved are in the [issues](https://github.com/adityatandon14/quoteproof/issues).
 
 MIT licence.
