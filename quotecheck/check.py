@@ -14,11 +14,13 @@ FOUND, SHORTENED, CUT, CHANGED, WRONG_PAGE, MISSING, TOO_SHORT = "found", "short
 GOOD = {FOUND, SHORTENED}
 NEGATIVE = set("no not never non none neither nor cannot without except unless excluding nothing nobody nowhere hardly rarely seldom barely scarcely".split())
 # Verbs that turn the sentence round without a "not": "is prohibited from sharing", "excludes loss by negligence".
-TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive)")
+TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive|unable$|ineligib|fail(?:s|ed)?$|reject|ceas(?:e|es|ed)$|void$)")
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
-LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but"}      # the sentence goes on to say when it holds
-LIMIT_PAIRS = {("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
+LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but", "excluding", "however", "although", "though"}
+GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
+LIMIT_PAIRS = {("save", "as"), ("at", "its"), ("for", "up"), ("to", "a"), ("for", "a"), ("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
                ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
+TAKES_BACK = {"however", "but", "except", "unless"}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
 SHORT_BIG = set("k m mn b bn t tn trn l cr x".split())
@@ -76,15 +78,23 @@ def _cut_at_not(source: Source, first: int, last: int) -> str | None:
     if first and negative(w[first - 1].text) and same_sentence(first - 1, first, ".;!?" if w[first - 1].text in ("not", "never") else ".;:!?"): return f'the word just before the quote is "{w[first - 1].text}"'
     lead = _list_start(source, first)
     if lead is not None and w[lead].text in ("not", "never"): return f'the list it comes from starts "{source.original(max(0, lead - 3), lead)}"'
-    if last + 1 < len(w) and w[last + 1].text in ("not", "never") and same_sentence(last, last + 1, ".;:!?,"): return f'the word just after the quote is "{w[last + 1].text}"'
+    if last + 1 < len(w) and w[last + 1].text in ("not", "never", "no", "nothing", "none", "nobody") and not _new_heading(source, last + 1) and same_sentence(last, last + 1, ".;:!?,"): return f'the word just after the quote is "{w[last + 1].text}"'
     return None
+
+
+def _new_heading(source: Source, i: int) -> bool:
+    """ "No claims bonus" on its own line under "Hospital bills" starts something new, even without a full stop in between."""
+    w, text = source.words, source.text
+    return "\n" in text[w[i - 1].end:w[i].start] and text[w[i].start].isupper() and text[w[i].start + 1:w[i].start + 2].islower()
 
 
 def _limit(source: Source, i: int) -> bool:
     """ "only if", "up to", or a second amount: "$500 or 10% of the claim, whichever is higher"."""
     amount = lambda k: k < len(source.words) and source.words[k].text[0].isdigit()
     if source.words[i].text == "or" and i and (amount(i - 1) or source.words[i - 1].text == "%") and (amount(i + 1) or i + 1 < len(source.words) and source.words[i + 1].text in MONEY): return True
-    return source.words[i].text in LIMITS or tuple(w.text for w in source.words[i:i + 2]) in LIMIT_PAIRS
+    next_two = tuple(w.text for w in source.words[i:i + 2])
+    if next_two in (("to", "a"), ("for", "a")): return i + 2 < len(source.words) and source.words[i + 2].text in ("maximum", "minimum", "limit", "total")
+    return source.words[i].text in GOES_ON or next_two in LIMIT_PAIRS
 
 
 def _half_number(source: Source, first: int) -> str | None:
@@ -182,10 +192,13 @@ def _opens_with(source: Source, start: int, first: int) -> list[str]:
 
 def _after(source: Source, last: int) -> list[str]:
     w = source.words
-    if last + 1 in source.bullets: return []
+    if last + 1 in source.bullets or last + 1 < len(w) and _new_heading(source, last + 1): return []
     if last + 1 < len(w) and w[last + 1].text in ("not", "never") and "," in source.text[w[last].end:w[last + 1].start]:
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
-    if last + 1 < len(w) and _limit(source, last + 1) and not re.search(r"[.;:!?]", source.text[w[last].end:w[last + 1].start]):
+    between = source.text[w[last].end:w[last + 1].start] if last + 1 < len(w) else ""
+    if between and w[last + 1].text in TAKES_BACK and re.search(r"[.;]", between):      # "We pay hospital bills. However, room rent is not covered."
+        return [f'note: the next part starts "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
+    if last + 1 < len(w) and _limit(source, last + 1) and not re.search(r"[.;:!?]", between):
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     return []
 
@@ -221,6 +234,7 @@ def _wrong_page(pages: tuple, where: int) -> str:
 
 def _pieces(quote: str) -> list[list[str]]:
     quote = re.sub(r"\[(\w)\](?=\w)", r"\1", quote)                     # [T]he becomes The
+    quote = re.sub(r"\s*[\[(](?:sic|(?:my |our )?(?:emphasis|italics|bold)(?: (?:added|mine|ours|in original))?)[\])]", "", quote, flags=re.I)
     return [p for p in ([w.text for w in words(x)] for x in GAP.split(quote)) if p]
 
 
@@ -299,8 +313,8 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
 
 
 # A straight quote opens only when no letter or digit comes before it, so 5" (inches) can't swallow the real quote after it.
-PAGES = r"(?<![a-z])(?:p\.|pp\.|pg\.|pages?|(?:pp?|pg)(?=\d))\s*(?P<page>\d+(?:\s*(?:[-–—]|and|&)\s*\d+)?)"
-AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\s+)?|(?:\n[^\S\n]*)?[\(\[][^()\[\]\n\"“‘]{{0,60}}?){PAGES})?"      # (page 3), or (policy.pdf, page 3)
+PAGES = r"(?<![a-z])(?:p\.|pp\.|pg\.?|pages?|(?:pp?)(?=\d))(?:\s*(?:no\.?|number|#))?:?[*_]{0,3}\s*(?P<page>\d+(?:\s*(?:[-–—,]|and|&)\s*\d+)?)"
+AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\s+)?|(?:\n[^\S\n]*)?[\(\[][^()\[\]\n\"“‘]{{0,60}}?|[.,]?\n[^\S\n]*(?:[-*+•][^\S\n]+)?[*_]{{0,3}}(?=pages?[*_]{{0,3}}:)){PAGES})?"      # (page 3), or (policy.pdf, page 3)
 BEFORE = re.compile(rf"{PAGES}(?:\s*,|[^.;:!?\n\"“”|\d]{{0,50}}?(?::|\b(?:says|states|reads)\b[,:]?))[\s*_]*$", re.I)      # Page 3: / on page 3, / page 3 of the policy says
 CURLY = re.compile(rf"“(?P<text>[^“”]{{8,}}?)”{AFTER}", re.I)      # may have straight quotes inside
 LOW = re.compile(rf"„(?P<text>[^„“”\"]{{8,}}?)[“”\"]{AFTER}", re.I)
@@ -333,10 +347,18 @@ def _page_column(m: re.Match) -> str | None:
 
 def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     """Checks every quotation in a piece of writing. Shorter ones are skipped: they're names for things, not evidence."""
-    answer = unescape(answer)                                                          # &quot; is a quote mark
+    answer = unescape(re.sub(r"<(/?)(?:blockquote|q)\b[^>]*>", lambda m: "”" if m[1] else "“", answer, flags=re.I))      # &quot; is a quote mark
+    answer = re.sub(r"(?<!`)``(?!`)([^`\n]{8,}?)''", r"“\1”", answer.translate({ord("‹"): "«", ord("›"): "»"}))      # LaTeX writes ``...''
     marks = _quotations(answer)
     found = [(m.start(), m["text"], _page_of(m, last.end() if last else 0)) for last, m in zip([None] + marks, marks)] + list(_block_quotes(answer, least))
+    found = [(at, *_page_inside(q, page, source)) for at, q, page in found]
     return [c for c in (check(q, source, page, least) for _, q, page in sorted(found, key=lambda x: x[0])) if c.verdict != TOO_SHORT]
+
+
+def _page_inside(quote: str, page, source: Source) -> tuple:
+    """ "The insurer will pay (page 3)": the page is the answer's, unless the source has those words too."""
+    m = re.search(rf"\s*[\(\[]{PAGES}[\)\]][\s.,]*$", quote, re.I)
+    return (quote[:m.start()], page or page_number(m["page"])) if m and not check(quote, source).ok else (quote, page)
 
 
 QUOTE_MARK = r"[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?>"      # a block quote can sit in a list: "1. > ..."
@@ -356,7 +378,7 @@ def _block_quotes(answer: str, least: int):
 
 def page_number(given) -> int | tuple[int, int] | None:
     """Models write a page as 3, "3", "p. 3" or "3-4". Anything without a number counts as no page given."""
-    m = re.search(r"(\d+)(?:\s*(?:[-–—]|and|&)\s*(\d+))?", str(given)) if given is not None else None
+    m = re.search(r"(\d+)(?:\s*(?:[-–—,]|and|&)\s*(\d+))?", str(given)) if given is not None else None
     if not m: return None
     first, last = int(m[1]), int(m[2] or m[1])
     return (first, last) if first < last <= first + 20 else first

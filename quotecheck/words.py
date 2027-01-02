@@ -60,6 +60,7 @@ def words(text: str) -> list[Word]:
             t = str(int(NUMBER[n]) * 100 + int(NUMBER[rest] if rest else 0))
         elif m["number"]:
             t = t.translate(SAME); t = re.sub(r",(?=\d)", "", t) if re.fullmatch(r"-?\d{1,3}(?:,\d{2,3})+(?:\.\d+)?", t) else t
+            if out and out[-1].text in MONEY: t = re.sub(r"(?<=\d)\.00$", "", t)      # $5,000.00 is $5,000
         else:
             t = unicodedata.normalize("NFKC", FOOTNOTE.sub("", t.translate(DROP))).replace("⁄", "/").translate(SAME).casefold()      # ½ becomes 1/2
             if m["word"]: t = re.sub(r"-\s*", "", t)            # "well-known" and "well-\nknown" and "wellknown" are the same word
