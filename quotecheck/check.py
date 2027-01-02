@@ -15,21 +15,21 @@ FOUND, SHORTENED, CUT, CHANGED, WRONG_PAGE, MISSING, TOO_SHORT = "found", "short
 GOOD = {FOUND, SHORTENED}
 NEGATIVE = set("no not never non none neither nor cannot without except unless excluding nothing nobody nowhere hardly rarely seldom barely scarcely".split())
 # Verbs that turn the sentence round without a "not": "is prohibited from sharing", "excludes loss by negligence".
-TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive|unable$|ineligib|fail(?:s|ed)?$|reject|ceas(?:e|es|ed)$|void$)")
+TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive|unable$|ineligib|fail(?:s|ed)?$|reject|ceas(?:e|es|ed)$|stop(?:s|ped)$|void$)")
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
 LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but", "excluding", "however", "although", "though"}
-GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while", "without", "solely", "exclusively", "insofar", "assuming", "during", "whichever", "barring"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
+GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while", "without", "solely", "exclusively", "insofar", "assuming", "during", "whichever", "barring", "upon", "pending"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
 LIMIT_PAIRS = {("save", "as"), ("at", "its"), ("for", "up"), ("to", "a"), ("for", "a"), ("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
                ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
-LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|for (?:the first|\d+ (?:hour|day|week|month|year)s?)|(?:from|starting|beginning) (?:(?:in|on|from) )?(?:19|20)\d\d)\b")
+LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|in the absence|as soon as|following (?:an?|the|\d+|receipt|completion|approval|notice)|on (?:receipt|proof|payment|demand)|(?:which|that) (?:exceeds?|is over|are over)|had (?:it|he|she|they|we|you|the \w+) been|in (?:\w+ )?(?:instal|install)ments?|by (?:the end of |\d+ (?:%|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|for (?:the first|\d+ (?:hour|day|week|month|year)s?)|(?:from|starting|beginning) (?:(?:in|on|from) )?(?:19|20)\d\d)\b")
 MONTH = re.compile(r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$")
-SAID = re.compile(r"\b(?:alleg(?:e|es|ed|edly)|(?:\w+s claim|claimed|argue[sd]?|assert(?:s|ed)?) that)(?: that)?(?: the| an?)?$")      # someone said it. The document doesn't
+SAID = re.compile(r"\b(?:alleg(?:e|es|ed|edly)|(?:\w+s claim|claimed|argue[sd]?|assert(?:s|ed)?) that|(?:myth|rumou?r|untrue|wrong|incorrect|mistaken|doubt(?:s|ed|ful)?|disagree[sd]?|disput(?:e|es|ed)|den(?:y|ies|ied)|propos(?:al|e|es|ed)|recommend(?:s|ed)?|suggest(?:s|ed)?|unlikely|unclear|uncertain)(?: to (?:say|claim|think))? that|rather than|instead of)(?: that)?(?: the| an?)?$")      # someone said it, or it's what doesn't happen. The document doesn't say it does
 TAKES_BACK = {"however", "but", "except", "unless"}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
 SHORT_BIG = set("k m mn b bn t tn trn l cr x".split())
 SCALE = {"thousand": 10**3, "lakh": 10**5, "million": 10**6, "crore": 10**7, "billion": 10**9, "trillion": 10**12}
-UNITS = set("day days week weeks month months year years hour hours minute minutes am pm mg mcg g kg ml l km cm mm m mph kmh kb mb gb tb miles metres meters feet inches times bps basis".split())
+UNITS = set("day days week weeks month months year years hour hours minute minutes am pm mg mcg g kg ml l km cm mm m mph kmh kb mb gb tb miles metres meters feet inches times bps basis working business calendar acres hectares micrograms milligrams grams kilograms kilometres kilometers millilitres milliliters litres liters tonnes percentage consecutive".split())
 # Limits an ellipsis can hide without a "not": "will pay ... $500" from "will pay at least $500".
 HIDDEN_LIMIT = re.compile(r"\b(?:at (?:least|most)|up to|(?:less|more|fewer) than|half|part of|limited to|restricted to|save (?:for|those|where|that|as)|business|working|partly|partially|sometimes|normally|usually|generally|maximum|minimum|other than|apart from|capped at|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|with (?:[a-z]+ ){0,3}(?:consent|approval|permission))\b")
 MAYBE = {"may", "might", "could", "should"}      # "The insurer ... pay", from "the insurer may pay"
@@ -233,7 +233,7 @@ def _after(source: Source, last: int) -> list[str]:
     if last + 1 < len(w) and w[last + 1].text in ("not", "never") and "," in source.text[w[last].end:w[last + 1].start]:
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     between = source.text[w[last].end:w[last + 1].start] if last + 1 < len(w) else ""
-    if last + 1 < len(w) and w[last].text[-1].isdigit() and w[last + 1].text in UNITS and not between.strip(" \n\t-"):
+    if last + 1 < len(w) and w[last].text[-1].isdigit() and (w[last + 1].text in UNITS and not between.strip(" \n\t-") or between.strip() == "°"):
         return [f'note: the sentence goes on "{source.original(last, last + 1)}"']
     if re.fullmatch(r"(?:19|20)\d\d", w[last + 1].text if last + 1 < len(w) else "") and re.fullmatch(r",?\s+", between) and any(MONTH.match(x.text) for x in w[max(0, last - 1):last + 1]):
         return [f'note: the sentence goes on "{source.original(last, last + 1)}"']      # "3 March" from "3 March 2026"
@@ -318,12 +318,23 @@ def _judge(quote: str, source: Source, first: int, ends: list[int]) -> Check:
     return Check(quote, FOUND if len(ends) == 1 else SHORTENED, where, text, limits + _condition(source, first, ends[-1]))
 
 
+_NTHS = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth".split()
+_NTH = {w: n for n, w in enumerate(_NTHS, 1)} | {t + w: n + i for n, t in ((20, "twenty"), (30, "thirty")) for i, w in enumerate(_NTHS[:9], 1)} | {"thirtieth": 30}
+_TH = {w: f"{n} {'th' if 10 < n < 14 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}" for w, n in _NTH.items()}
+_TO_WORD = {n: w for w, n in _TH.items()}
+OTHER_FORMS = [(f"({'|'.join(_TH)})", lambda m: _TH[m[1]]), (f"({'|'.join(_TO_WORD)})", lambda m: _TO_WORD[m[1]]),      # 1st and first
+               (r"(\d{1,2}) 00 (am|pm)", r"\1 \2"), (r"(\d{1,2}) (am|pm)", r"\1 00 \2"),                              # 5:00 pm and 5 pm
+               (r"\$ (\S+)", r"usd \1"), (r"\$ (\S+(?: (?:thousand|million|billion))?)", r"\1 dollars"), (r"(\S*\d\S*(?: (?:thousand|million|billion))?) dollars", r"$ \1"),
+               (r"₹ (\S+(?: (?:lakh|crore))?)", r"\1 rupees"), (r"(\S*\d\S*(?: (?:lakh|crore))?) rupees", r"₹ \1")]
+
+
 def _other_amounts(pieces: list[list[str]]):
-    """The same amounts written the other ways: "10 lakh" and "10,00,000", or "$5 million" and "$5,000,000"."""
+    """The same amounts written the other ways: "10 lakh" and "10,00,000", "$5 million" and "$5,000,000", or "1st" and "first"."""
     text = "\x1e".join(" ".join(p) for p in pieces)
     plain = lambda n: format(n.normalize(), "f")
     ways = [re.sub(rf"(?<![^ \x1e])(\d+(?:\.\d+)?) ({'|'.join(SCALE)})(?![^ \x1e])", lambda m: plain(Decimal(m[1]) * SCALE[m[2]]), text)]
     ways += [re.sub(r"(?<![^ \x1e])\d{4,}(?![^ \x1e])", lambda m: f"{plain(Decimal(m[0]) / n)} {name}" if int(m[0]) >= n else m[0], ways[0]) for name, n in SCALE.items()]
+    ways += [re.sub(rf"(?<![^ \x1e]){a}(?![^ \x1e])", b, text) for a, b in OTHER_FORMS]
     return [[p.split(" ") for p in x.split("\x1e")] for x in dict.fromkeys(ways) if x != text]
 
 
@@ -372,17 +383,17 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
 
 # A straight quote opens only when no letter or digit comes before it, so 5" (inches) can't swallow the real quote after it.
 PAGES = r"(?<![a-z])(?:p\.|pp\.|pg\.?|pages?|(?:pp?)(?=\d))(?:\s*(?:no\.?|number|#))?:?[*_]{0,3}\s*(?P<page>\d+(?:\s*(?:[-–—,]|and|&)\s*\d+)?)"
-AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\s+)?|(?:\n[^\S\n]*)?[\(\[][^()\[\]\n\"“‘]{{0,60}}?|[.,]?\n[^\S\n]*(?:[-*+•][^\S\n]+)?[*_]{{0,3}}(?=pages?[*_]{{0,3}}:)){PAGES})?"      # (page 3), or (policy.pdf, page 3)
-BEFORE = re.compile(rf"{PAGES}(?:\s*,|[^.;:!?\n\"“”|\d]{{0,50}}?(?::|\b(?:says|states|reads)\b[,:]?))[\s*_]*$", re.I)      # Page 3: / on page 3, / page 3 of the policy says
+AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\s+)?|[^\S\n]*[-–—]{{1,2}}[^\S\n]*(?!\s|(?:see|as|which|this|that|but|and|also|unlike)\b)[^()\[\]\n\"“”‘.;:|]{{1,50}}?(?:,|\()[^\S\n]*|(?:\n[^\S\n]*)?[\(\[][^()\[\]\n\"“‘]{{0,60}}?|[.,]?\n[^\S\n]*(?:[-*+•][^\S\n]+)?[*_]{{0,3}}(?=pages?[*_]{{0,3}}:)){PAGES})?"      # (page 3), (policy.pdf, page 3), or — Policy, page 3
+BEFORE = re.compile(rf"{PAGES}(?:\s*,|[^.;:!?\n\"“”|\d]{{0,50}}?(?::|\b(?:says|states|reads)\b[,:]?))[\s*_]*$|(?:[\[(]|^[^\S\n]*(?:[-*+•#>]+[^\S\n]+)?[*_]{{0,3}}){PAGES.replace('<page>', '<page_alone>')}[\])]?[*_]{{0,3}}\s*[-–—]?\s*$", re.I | re.M)      # Page 3: / on page 3, / page 3 of the policy says / [page 3] / a line that is only "Page 3"
 CURLY = re.compile(rf"“(?P<text>[^“”]{{8,}}?)”{AFTER}", re.I)      # may have straight quotes inside
 LOW = re.compile(rf"„(?P<text>[^„“”\"]{{8,}}?)[“”\"]{AFTER}", re.I)
 QUOTED = re.compile(rf"(?:[“«]|(?<![^\W_])\")(?P<text>[^“”«»\"]{{8,}}?)[”»\"]{AFTER}", re.I)
 SINGLE = re.compile(rf"(?:‘|(?<![^\W_])')(?=\S)(?P<text>(?:[^'‘’\n]|(?<=\w)['’](?=\w)){{8,}}?)['’](?![^\W_]){AFTER}", re.I)      # the ' in "insurer's" doesn't end it
 
 
-_LABEL = r"(?:(?:exact|direct|verbatim|supporting|source|policy|relevant|original|key)[ \t]+)?(?:quotes?|quotations?|excerpts?|source text|verbatim text)"
-LABELLED = re.compile(rf"^(?P<label>[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)?[*_]{{0,3}}{_LABEL}[*_]{{0,3}}[ \t]*:[*_]{{0,3}}[ \t]*)(?P<text>[^\n]+?)(?P<page>[ \t]*[\(\[][^()\[\]\n]{{0,60}}?{PAGES.replace('?P<page>', '')}[\)\]])?[ \t]*$", re.I | re.M)
-NO_QUOTE = re.compile(r"(?:none|n/?a|not (?:found|applicable|available|provided|stated|given)|no (?:\w+ )?(?:quotes?|quotation|text|passage|excerpt))\b", re.I)
+_LABEL = r"(?:(?:exact|direct|verbatim|supporting|source|policy|relevant|original|key)[ \t]+)?(?:quotes?|quotations?|excerpts?|source text|verbatim text)(?:[ \t]+from[ \t]+(?:the[ \t]+)?\w+)?(?:[ \t]*#?\d{1,2})?"
+LABELLED = re.compile(rf"^(?P<label>[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)?[*_]{{0,3}}{_LABEL}[*_]{{0,3}}[ \t]*(?:[\(\[][^()\[\]\n]{{0,40}}[\)\]][*_]{{0,3}}[ \t]*)?:[*_]{{0,3}}[ \t]*(?:\n[ \t]*(?=[^\s|`]))?)(?P<text>[^\n]+?)(?P<page>[ \t]*[\(\[][^()\[\]\n]{{0,60}}?{PAGES.replace('?P<page>', '')}[\)\]])?[ \t]*$", re.I | re.M)
+NO_QUOTE = re.compile(r"(?:none|see (?:above|below|also|page)|as follows|n/?a|not (?:found|applicable|available|provided|stated|given)|no (?:\w+ )?(?:quotes?|quotation|text|passage|excerpt))\b", re.I)
 
 
 def _mark(text: str, least: int) -> str:
@@ -413,7 +424,7 @@ def _quotations(text: str) -> list[re.Match]:
 def _page_of(m: re.Match, after: int = 0) -> int | tuple[int, int] | None:
     """`after` is where the quotation before this one ends, so its page isn't taken for this one's."""
     before = None if m["page"] else BEFORE.search(m.string, max(after, m.start() - 90), m.start())
-    return page_number(m["page"] or (before and before["page"]) or _page_column(m))
+    return page_number(m["page"] or (before and (before["page"] or before["page_alone"])) or _page_column(m))
 
 
 def _page_column(m: re.Match) -> str | None:
@@ -429,8 +440,8 @@ def _page_column(m: re.Match) -> str | None:
 
 def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     """Checks every quotation in a piece of writing. Shorter ones are skipped: they're names for things, not evidence."""
-    answer = unescape(re.sub(r"<(/?)(?:blockquote|q)\b[^>]*>", lambda m: "”" if m[1] else "“", answer, flags=re.I))      # &quot; is a quote mark
-    answer = re.sub(r"(?<!`)``(?!`)([^`\n]{8,}?)''", r"“\1”", answer.translate({ord("‹"): "«", ord("›"): "»"}))      # LaTeX writes ``...''
+    answer = unescape(re.sub(r"<(/?)(?:blockquote|q|quote)\b[^>]*>", lambda m: "”" if m[1] else "“", answer, flags=re.I))      # &quot; is a quote mark
+    answer = re.sub(r"(?<!`)``(?!`)([^`\n]{8,}?)''", r"“\1”", answer.translate({ord("‹"): "«", ord("›"): "»", ord("「"): "“", ord("」"): "”", ord("＂"): '"'}))      # LaTeX writes ``...''
     answer = _mark_unmarked(answer, least)
     marks = _quotations(answer)
     found = [(m.start(), m["text"], _page_of(m, last.end() if last else 0)) for last, m in zip([None] + marks, marks)] + list(_block_quotes(answer, least))
