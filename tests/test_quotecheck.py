@@ -550,3 +550,37 @@ def test_a_condition_quoted_as_a_fact_is_shown(text, quote):
 
 @pytest.mark.parametrize("text", ["If in doubt, call us. The member has paid all premiums.", "We asked if anyone knew: the member has paid all premiums.", "The plan provided by us says that the member has paid all premiums."])
 def test_a_condition_elsewhere_is_not_shown(text): assert not check("the member has paid all premiums", Source(text)).differences
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("बीमाकर्ता दावा देगा और किराया लेगा।", "बीमाकर्ता दावा दगा और किराया लेगा"), ("பணம் முப்பது நாளில் கொடுக்கப்படும் என்று உள்ளது.", "பணம் முப்பது நாளில் கடககபபடம என்று உள்ளது")])
+def test_a_changed_vowel_in_an_indian_language_fails(text, quote):      # only the consonants used to be read
+    assert not check(quote, Source(text)).ok and check(text, Source(text)).ok
+
+
+def test_an_accent_stored_apart_from_its_letter_is_the_same_letter():
+    import unicodedata
+    text = "The attaché shall file the résumé within ten days."
+    assert check(text, Source(unicodedata.normalize("NFD", text))).ok and check(unicodedata.normalize("NFD", text), Source(text)).ok
+    assert not check("The attache shall file the resume within ten days", Source(unicodedata.normalize("NFD", text))).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("Members aged 18+ may apply online today.", "Members aged 18 may apply online today"), ("Growth of ~5% is expected this year.", "Growth of 5% is expected this year"),
+    ("The cost is about ≈ $500 for each visit.", "The cost is about $500 for each visit"), ("Notice is due within twenty four hours.", "Notice is due within twenty hours")])
+def test_a_dropped_plus_or_about_sign_fails(text, quote): assert check(quote, Source(text)).verdict == "changed" and check(text, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("Notice is due within twenty-four (24) hours of admission.", "Notice is due within twenty four hours of admission"), ("Notice is due within twenty four hours of admission.", "Notice is due within 24 hours of admission"),
+    ("Claims are paid in 2/3 of cases reviewed.", "Claims are paid in two-thirds of cases reviewed"), ("The member shall pay one-half of the bill.", "The member shall pay ½ of the bill"),
+    ("The sum of 18 + 2 members is used.", "The sum of 18 + 2 members is used"), ("Twenty four-wheel vehicles are covered here.", "20 four-wheel vehicles are covered here")])
+def test_more_ways_to_write_the_same_number(text, quote): assert check(quote, Source(text)).ok
+
+
+def test_a_footnote_with_a_limit_is_shown():
+    text = "The insurer will pay hospital bills.*\nSend receipts by post.\n* Subject to a 20% co-payment."
+    assert "20% co-payment" in check("The insurer will pay hospital bills", Source(text)).differences[0]
+    for plain in ("We say *the insurer will pay hospital bills*\n* Send receipts", "**The insurer will pay hospital bills**\n* Send receipts", "The insurer will pay hospital bills*"):
+        assert not check("The insurer will pay hospital bills", Source(plain)).differences
+    assert check("The insurer will pay hospital bills", Source("The insurer will pay hospital bills in exceptional cases.")).differences

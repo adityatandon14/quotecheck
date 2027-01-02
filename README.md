@@ -74,7 +74,7 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 | "can't", "cannot" and "can not" | |
 | "percent" and "%", "Rs" and "₹", "U.S." and "US", "and" and "&", "$5m", "$5 million" and "$5,000,000", "10 lakh" and "10,00,000" | fractions: 1/3 isn't 1-3 |
 | "policy holder" and "policyholder" | |
-| "one hundred and eighty", "180" and "thirty (30)", "30"; "31st March" and "31 March" | a rating of A+ isn't an A, and B- isn't a B |
+| "one hundred and eighty", "180" and "thirty (30)", "30"; "31st March" and "31 March" | a rating of A+ isn't an A, and B- isn't a B; 18+ isn't 18, and ~5% isn't 5% |
 | a list label left out of a quote, such as (a) | |
 | page headers and footers | "not", "must", "may", "only" |
 | commas in big numbers | powers: 10² isn't 102 |
@@ -88,7 +88,7 @@ A "..." is fine if it hides something harmless. If it hides a "not", or joins th
 - The altered quotes were made by a script. Real AI mistakes may come in other shapes.
 - Tables can come out of a PDF in an odd order.
 - "1,500" and "one thousand five hundred" count as different. Numbers in words are read up to 999.
-- It's been tested on English only.
+- It's been tested on English only. In other languages a changed word still fails, but it doesn't know their words for "not", so a "..." can hide one.
 
 The test documents are from [NIST SP 800-63-3](https://github.com/usnistgov/800-63-3), republished courtesy of the National Institute of Standards and Technology.
 

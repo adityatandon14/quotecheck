@@ -21,7 +21,7 @@ LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but
 GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while", "without", "solely", "exclusively", "insofar", "assuming", "during", "whichever", "barring"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
 LIMIT_PAIRS = {("save", "as"), ("at", "its"), ("for", "up"), ("to", "a"), ("for", "a"), ("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
                ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
-LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part)\b")
+LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations))\b")
 TAKES_BACK = {"however", "but", "except", "unless"}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
@@ -173,7 +173,15 @@ def _heading_and_item(wanted: list[str], source: Source) -> list[tuple[int, list
 
 def _condition(source: Source, first: int, last: int) -> list[str]:
     """The quote is real, but its sentence says something more that the reader should see."""
-    return _before(source, first) + _after(source, last)
+    return _before(source, first) + (_after(source, last) or _footnote(source, last))
+
+
+def _footnote(source: Source, last: int) -> list[str]:
+    """ "The insurer will pay hospital bills*", with "* Subject to a 20% co-payment" lower down."""
+    at = source.words[last].end; m = re.match(r"[.,;:]?([*†‡])(?![*\w])", source.text[at:at + 3])
+    if not m or m[1] == "*" and source.text[source.text.rfind("\n", 0, at) + 1:at].count("*") % 2: return []      # *italics* in Markdown
+    note = re.search(rf"^[ \t]*{re.escape(m[1])}(?![*†‡])[ \t]*(\S[^\n]{{3,80}})", source.text[at + m.end():], re.M)
+    return [f'note: it has a footnote "{note[1].strip()}"'] if note else []
 
 
 def _before(source: Source, first: int) -> list[str]:
