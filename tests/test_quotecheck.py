@@ -1027,3 +1027,69 @@ def test_a_right_page_in_a_tag_or_a_source_line_passes(answer): assert [c.verdic
 
 
 def test_text_after_verbatim_is_checked(): assert [c.verdict for c in check_answer("Verbatim: A member must report a claim within 60 days of returning home.", CLAIM_THEN_DENTAL)] == ["changed"]
+
+
+@pytest.mark.parametrize("answer", [
+    'The policy says "The insurer shall pay the claim within 60 days of the report.',
+    "The policy says “The insurer shall pay the claim within 60 days of the report.\n\nThat is all.",
+    "“The insurer shall pay the claim within 60 days of the report.\n\n“Dental care is not covered by this policy at all.”",      # books open each paragraph and close only the last
+    'It covers "theft". It also says "The insurer shall pay the claim within 60 days of the report.',
+])
+def test_a_quote_with_no_closing_mark_is_still_checked(answer):
+    found = check_answer(answer, Source("The insurer shall pay the claim within 30 days of the report. Dental care is not covered by this policy at all."))
+    assert found[0].verdict == "changed" and "no closing quote mark" in found[0].differences[-1]
+
+
+@pytest.mark.parametrize("answer", ['A 5" pipe is covered by this policy for theft.', 'A pipe of 5 " across is covered by this policy.', 'The word "theft" is covered by this policy for a year.',
+                                    'It says "theft" and "fire" are covered by this policy.', 'The policy covers pipes of 5", 6" and 7" for theft.', 'She asked "why?" and left the office without a word.'])
+def test_inch_marks_and_short_quotes_are_not_an_open_quote(answer): assert check_answer(answer, Source("Theft is covered.")) == []
+
+
+def test_an_honest_quote_with_no_closing_mark_passes():
+    found = check_answer('It says "The insurer shall pay the claim. (page 1)', Source("The insurer shall pay the claim. Dental care is out."))
+    assert [c.verdict for c in found] == ["found"]
+    found = check_answer('It says "The insurer shall pay the claim. (page 2)', Source(["The insurer shall pay the claim.", "Dental care is out."]))
+    assert [c.verdict for c in found] == ["wrong page"]
+
+
+@pytest.mark.parametrize("source,quote", [
+    ("It is a common misconception that the insurer will pay for dental care.", "the insurer will pay for dental care"),
+    ("The insurer used to pay for dental care in full.", "pay for dental care in full"),
+    ("The dose is 5 mg per kg of body weight.", "The dose is 5 mg"),
+    ("The dose is 5 mg/kg of body weight.", "The dose is 5 mg"),
+    ("The dose is 5 mg twice a day.", "The dose is 5 mg"),
+    ("You are covered for theft so far as the law allows.", "You are covered for theft"),
+    ("He was acquitted of stealing money from the bank.", "stealing money from the bank"),
+    ("The insurer may at its discretion pay the whole claim.", "pay the whole claim"),
+    ("The insurer lacks the power to pay the whole claim.", "to pay the whole claim"),
+])
+def test_old_habits_rates_and_missing_powers_show_a_note(source, quote):
+    found = check(quote, Source(source)); assert found.ok and found.differences
+
+
+@pytest.mark.parametrize("source,quote", [
+    ("The tool is used to pay for dental care in full.", "pay for dental care in full"),
+    ("The dose is 5 mg. Per our policy, it is free.", "The dose is 5 mg"),
+    ("The black car belongs to the insured member.", "car belongs to the insured member"),
+])
+def test_similar_words_show_no_note(source, quote): assert check(quote, Source(source)).differences == []
+
+
+def test_a_raised_footnote_number_can_be_left_out():
+    assert check("Payment is due within 30 days. Then it is late", Source("Payment is due within 30 days.¹ Then it is late.")).verdict == "found"
+    assert not check("The room is 30 m wide and is insured", Source("The room is 30 m² wide and is insured.")).ok
+
+
+BROKEN = "A CSP may bind an AAL1 au-\nthenticator to an account. The writ-\nten no-\ntice is sent by the sys‐\ntem within 30 days. First- and second-year members do not pay."
+
+
+@pytest.mark.parametrize("quote", ["CSP may bind an AAL1 au- thenticator", "writ- ten no- tice is sent", "The writ- ten no- tice is sent by the sys‐ tem",
+                                   "sent by the sys‐ tem within 30 days", "First- and second-year members do not pay", "no- tice is sent"])
+def test_a_word_split_by_a_pdf_line_matches_wherever_it_is_in_the_quote(quote): assert check(quote, Source(BROKEN)).verdict == "found"
+
+
+def test_a_split_word_hides_nothing():
+    assert check("is sent by the sys- tem within 60 days", Source(BROKEN)).verdict == "changed"
+    assert check("The writ- ten no- tice is sent", Source(["Cover page.", BROKEN]), page=1).verdict == "wrong page"
+    assert check("First- and second-year members do", Source(BROKEN)).verdict == "misleading cut"
+    assert [c.verdict for c in check_answer('It says "bind an AAL2 au- thenticator".', Source(BROKEN))] == ["changed"]

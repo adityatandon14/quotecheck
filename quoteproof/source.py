@@ -14,7 +14,7 @@ LABEL = re.compile(rf"(?:(?<=[;:.,])|(?<=\band)|(?<=\bor))(?:\s+\({_L}\)|[ \t]*\
 
 BULLET = re.compile(r"^[ \t]*(?:[•▪●◦‣⁃∙·○■□➢➤\uf0b7\uf0a7]|[-–—*](?=\s))[ \t]*(?=\S)", re.M)      # the same, for lists without letters or numbers
 
-CITATION = re.compile(r"(?:(?<=[^\W\d_])|(?<=[.,;:)\"”])[ \t]?)\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]")      # paid.[12] or paid[3, 4], not "within [30] days"
+CITATION = re.compile(r"(?:(?<=[^\W\d_])|(?<=[.,;:)\"”])[ \t]?)\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]|(?<=[.,;:\"”])[⁰¹²³⁴⁵⁶⁷⁸⁹]+")      # paid.[12] or paid[3, 4] or paid.¹, not "within [30] days"
 
 
 def _shape(line: str) -> str: return re.sub(r"\d+", "#", line.strip().casefold())

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from difflib import SequenceMatcher
 from html import unescape
@@ -16,17 +16,17 @@ FOUND, SHORTENED, CUT, CHANGED, WRONG_PAGE, MISSING, TOO_SHORT = "found", "short
 GOOD = {FOUND, SHORTENED}
 NEGATIVE = set("no not never non none neither nor cannot without except unless excluding nothing nobody nowhere hardly rarely seldom barely scarcely".split())
 # Verbs that turn the sentence round without a "not": "is prohibited from sharing", "excludes loss by negligence".
-TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive|unable$|ineligib|fail(?:s|ed)?$|reject|avoid(?:s|ed)?$|refrain|stop$|ceas(?:e|es|ed)$|stop(?:s|ped)$|void$|illegal$|unlawful$|forg(?:et|ets|ot|otten)$|neglect(?:s|ed)?$)")
+TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive|unable$|ineligib|fail(?:s|ed)?$|reject|avoid(?:s|ed)?$|refrain|stop$|ceas(?:e|es|ed)$|stop(?:s|ped)$|void$|illegal$|unlawful$|acquit|lack(?:s|ed)?$|forg(?:et|ets|ot|otten)$|neglect(?:s|ed)?$)")
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
 LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but", "excluding", "however", "although", "though"}
 GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while", "without", "solely", "exclusively", "insofar", "assuming", "whenever", "till", "during", "whichever", "barring", "upon", "pending"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
-LIMIT_PAIRS = {("save", "as"), ("at", "its"), ("for", "up"), ("to", "a"), ("for", "a"), ("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
+LIMIT_PAIRS = {("save", "as"), ("at", "its"), ("for", "up"), ("to", "a"), ("for", "a"), ("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"), ("so", "far"),
                ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
 LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|under|below|aged|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|(?:resulting|arising) (?:from|out of)|caused by|with (?:[a-z'’]+ ){0,3}(?:consent|approval|permission|authori[sz]ation)|from the (?:second|third|fourth|fifth) (?:year|month|day|week)|(?:that|which) (?:is|are) (?:(?:medically|strictly|reasonably) )?(?:necessary|required|preapproved|approved|authori[sz]ed|prescribed)|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|in the absence|as soon as|following (?:an?|the|\d+|receipt|completion|approval|notice)|on (?:receipt|proof|payment|demand)|(?:which|that) (?:exceeds?|is over|are over)|had (?:it|he|she|they|we|you|the \w+) been|in (?:\w+ )?(?:instal|install)ments?|by (?:the end of |\d+ (?:%|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|for (?:the first|\d+ (?:hour|day|week|month|year)s?)|(?:from|starting|beginning) (?:(?:in|on|from) )?(?:19|20)\d\d)\b")
 MONTH = re.compile(r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$")
-SAID = re.compile(r"\b(?:alleg(?:e|es|ed|edly)|(?:\w+s claim|claimed|argue[sd]?|assert(?:s|ed)?|conten(?:ds|ded)|insist(?:s|ed)?|(?:falsely|wrongly) \w+) that|(?:myth|rumou?r|untrue|wrong|incorrect|mistaken|doubt(?:s|ed|ful)?|disagree[sd]?|disput(?:e|es|ed)|den(?:y|ies|ied)|propos(?:al|e|es|ed)|recommend(?:s|ed)?|suggest(?:s|ed)?|unlikely|unclear|uncertain)(?: to (?:say|claim|think))? that|rather than|instead of)(?: that)?(?: the| an?)?$")      # someone said it, or it's what doesn't happen. The document doesn't say it does
+SAID = re.compile(r"\b(?:alleg(?:e|es|ed|edly)|(?:\w+s claim|claimed|argue[sd]?|assert(?:s|ed)?|conten(?:ds|ded)|insist(?:s|ed)?|(?:falsely|wrongly) \w+) that|(?:myth|misconception|fallacy|rumou?r|untrue|wrong|incorrect|mistaken|doubt(?:s|ed|ful)?|disagree[sd]?|disput(?:e|es|ed)|den(?:y|ies|ied)|propos(?:al|e|es|ed)|recommend(?:s|ed)?|suggest(?:s|ed)?|unlikely|unclear|uncertain)(?: to (?:say|claim|think))? that|rather than|instead of)(?: that)?(?: the| an?)?$")      # someone said it, or it's what doesn't happen. The document doesn't say it does
 UNSURE = re.compile(r"\b(?:(?:little|limited|insufficient|weak|scant|inconclusive) evidence that|(?:critics|opponents|some|many|others|they|he|she) (?:say|says|said|argue|believe|think|fear)(?: that)?|(?:told|heard|testified|believe[sd]?|thinks?|thought|fear(?:s|ed)?|hope[sd]?|expect(?:s|ed)?|predict(?:s|ed)?|warn(?:s|ed)?) that|(?:everything|anything|everyone|anyone) but)(?: the| an?)?$"
-                    r"|\b(?:plan(?:s|ned)?|expect(?:s|ed)?|aim(?:s|ed)?|hope[sd]?|intend(?:s|ed)?|want(?:s|ed)?|tr(?:y|ies|ied)|attempt(?:s|ed)?|threaten(?:s|ed)?|likely|yet|said|purport(?:s|ed)?) to$|\b(?:has|have|had) yet$|\b(?:may|might|could)(?: have| be)?$")      # a plan or a belief isn't a fact, and "may pay" isn't "pay"
+                    r"|\b(?:plan(?:s|ned)?|expect(?:s|ed)?|aim(?:s|ed)?|hope[sd]?|intend(?:s|ed)?|want(?:s|ed)?|tr(?:y|ies|ied)|attempt(?:s|ed)?|threaten(?:s|ed)?|likely|yet|said|purport(?:s|ed)?) to$|\b(?:has|have|had) yet$|\b(?:we|they|it|he|she|you|insurer|company|policy|plan|law|rules?) used to$|\bat (?:its|their|his|her|our|your|the) (?:\w+ )?discretion$|\b(?:may|might|could)(?: have| be)?$")      # a plan or a belief isn't a fact, and "may pay" isn't "pay"
 TAKES_BACK = {"however", "but", "except", "unless"}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 OPENS = CONDITIONS | {"where", "when", "whenever", "once", "during", "without"}
@@ -42,12 +42,13 @@ RANGE_END = re.compile(r"\s*[-–—‐‑−]\s*[$€£¥₹]?\s?\d[\d.,]*\s*(?
 MAYBE = {"may", "might", "could", "should"}      # "The insurer ... pay", from "the insurer may pay"
 # The same limits just before a quote that starts with the amount, and what an amount at the end of a quote is counted in.
 SIZED = re.compile(r"(?:\bnot? )?\b(?:at (?:least|most)|(?:more|less|fewer|greater|higher|lower) than|up to|over|under|exceeding|about|around|approximately|roughly|nearly|almost|(?:maximum|minimum)(?: of)?)$")
-RATE = re.compile(r"(?:per|pa|pm|plus|above|each|every|annually|monthly|weekly|daily|of (?:each|every)|in (?:thousands|millions|billions|lakhs?|crores?)|an? (?:hour|day|night|week|month|quarter|year|visit|person))\b")
+RATE = re.compile(r"(?:per|pa|pm|plus|above|each|every|annually|monthly|weekly|daily|(?:twice|\d+ times) (?:an?|per|each|every|daily|weekly)|of (?:each|every)|in (?:thousands|millions|billions|lakhs?|crores?)|an? (?:hour|day|night|week|month|quarter|year|visit|person))\b")
 DASHES = set("-–—‐‑−")
 NUMBERED = set("section sections clause clauses article articles chapter part rule regulation paragraph para schedule appendix annex table figure page step item".split())      # "section 12." can be a heading
 SHORT_FORMS = set("eg ie etc mr mrs ms dr inc ltd co corp vs st no art sec fig cf al".split())      # a full stop after these doesn't end a sentence
 GAP = re.compile(r"\[\s*(?:\.\.\.|…)\s*\]|\.\s?\.\s?\.\.?|…|\[[^\]\w]*\]")
 SHOWS_STOP = re.compile(r"[^\W_][\"”’)\]]*[.!?]\s*(?:\[?\s*(?:\.\s?\.\s?\.|…))")      # "in writing. ... the insurer": the quote itself shows the sentence ended
+SPLIT = re.compile(r"(?<=[^\W\d_])[-‐‑\u00ad]\s+(?=[^\W\d_A-Z])(?!(?:and|or|to)\b)")      # "au- thenticator", copied from a PDF where the word ran over two lines
 MAX_GAP = 80      # words an ellipsis may hide before it stops being the same passage
 
 
@@ -276,7 +277,7 @@ def _after(source: Source, last: int) -> list[str]:
         return [f'note: the sentence goes on "{source.original(last, last + 1)}"']
     if re.fullmatch(r"(?:19|20)\d\d", w[last + 1].text if last + 1 < len(w) else "") and re.fullmatch(r",?\s+", between) and any(MONTH.match(x.text) for x in w[max(0, last - 1):last + 1]):
         return [f'note: the sentence goes on "{source.original(last, last + 1)}"']      # "3 March" from "3 March 2026"
-    if last + 1 < len(w) and (w[last].text[-1].isdigit() or w[last].text == "%") and (between.strip() == "/" and w[last + 1].text.isalpha() or re.fullmatch(r"[ \t\u00a0]*\n?[ \t]*\(?", between) and RATE.match(" ".join(x.text for x in w[last + 1:last + 3]))):
+    if last + 1 < len(w) and (w[last].text[-1].isdigit() or w[last].text == "%" or last and w[last].text in UNITS and w[last - 1].text[-1].isdigit()) and (between.strip() == "/" and w[last + 1].text.isalpha() or re.fullmatch(r"[ \t\u00a0]*\n?[ \t]*\(?", between) and RATE.match(" ".join(x.text for x in w[last + 1:last + 3]))):
         return [f'note: the sentence goes on "{source.original(last, min(last + 2, len(w) - 1))}"']
     if (w[last].text[-1].isdigit() or w[last].text in UNITS | SCALE.keys() | {"%"}) and (m := SECOND_AMOUNT.match(source.text, w[last].end)):      # "from 5% to 7%", or "30 days (60 days for theft)"
         return [f'note: the sentence goes on "{" ".join(m[0].split())}"']
@@ -449,6 +450,7 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
             return Check(quote, WRONG_PAGE, where, source.original(first, ends[-1]), [_wrong_page(pages, where)])
         # The same words can be there twice, once after "not" and once on their own. The quote is honest if any one place is.
         return min((_judge(quote, source, first, ends) for first, ends in on_page), key=lambda c: (not c.ok, len(c.differences)))
+    if (joined := SPLIT.sub("", quote)) != quote: return replace(check(joined, source, page, 1), quote=quote)
     wanted = [w for p in pieces for w in p]
     if source.with_headers and _places(pieces, source.with_headers): return check(quote, source.with_headers, page, least)      # it quotes a header, or a line taken for one
     if near := _closest(wanted, source):
@@ -554,8 +556,25 @@ def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     answer = _mark_unmarked(answer, least)
     marks = _quotations(answer)
     found = [(m.start(), m["text"], _page_of(m, (_later(last) or last).end() if last else 0)) for last, m in zip([None] + marks, marks)] + list(_block_quotes(answer, least))
-    found = claims + [(at, *_page_inside(q, page, source)) for at, q, page in found]
-    return [c for c in (check(q, source, page, least) for _, q, page in sorted(found, key=lambda x: x[0])) if c.verdict != TOO_SHORT]
+    unclosed = _unclosed(answer, marks); starts = {at for at, _, _ in unclosed}
+    found = claims + [(at, *_page_inside(q, page, source)) for at, q, page in found + unclosed]
+    done = [(at, check(q, source, page, least)) for at, q, page in sorted(found, key=lambda x: x[0])]
+    return [replace(c, differences=c.differences + ["note: it has no closing quote mark, so everything up to the end of the paragraph was checked"]) if at in starts else c for at, c in done if c.verdict != TOO_SHORT]
+
+
+def _unclosed(answer: str, marks: list[re.Match]) -> list[tuple]:
+    """A quotation that opens and never closes, because the answer was cut off or the mark was forgotten. It runs to the end of its paragraph."""
+    for m in marks: answer = answer[:m.start()] + re.sub(r"[^\n]", " ", m[0]) + answer[m.end():]
+    out = []
+    for part in re.finditer(r"(?:[^\n]|\n(?!\s*\n))+", answer):
+        if re.match(r"\s*(?:>|\|)", part[0]): continue      # block quotes and tables are read on their own
+        straight = [i for i, c in enumerate(part[0]) if c == '"']
+        at = straight[-1] if len(straight) % 2 and re.match(r"(?:^|[\s(\[*_:—–-])\"\S", part[0][max(0, straight[-1] - 1):]) else -1
+        at = max(at, m.start() if (m := re.search("[“„«][^“”„«»]*$", part[0])) else -1)
+        if at < 0: continue
+        start = part.start() + at; before = BEFORE.search(answer, max(0, start - 90), start)
+        out.append((start, part[0][at + 1:].strip(), page_number(before and (before["page"] or before["page_alone"]))))
+    return out
 
 
 def _page_inside(quote: str, page, source: Source) -> tuple:
