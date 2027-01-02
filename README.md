@@ -117,4 +117,4 @@ A "..." is fine if it hides something harmless. If it hides a "not", or joins th
 
 The test documents are from [NIST SP 800-63-3](https://github.com/usnistgov/800-63-3), republished courtesy of the National Institute of Standards and Technology.
 
-Built with Claude Code. MIT licence.
+MIT licence.
