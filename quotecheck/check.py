@@ -5,9 +5,10 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from html import unescape
 
 from .source import Source
-from .words import words
+from .words import MONEY, words
 
 FOUND, SHORTENED, CUT, CHANGED, WRONG_PAGE, MISSING, TOO_SHORT = "found", "shortened", "misleading cut", "changed", "wrong page", "not in source", "too short"
 GOOD = {FOUND, SHORTENED}
@@ -17,8 +18,9 @@ LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but
 LIMIT_PAIRS = {("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
                ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
-BIGGER = set("hundred thousand million billion trillion lakh lakhs lac lacs crore crores % ‰".split())      # "$5" isn't "$5 million"
-MONEY, DASHES = set("$€£¥₹"), set("-–—‐‑−")
+BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
+SHORT_BIG = set("k m mn b bn t tn trn l cr x".split())
+DASHES = set("-–—‐‑−")
 SHORT_FORMS = set("eg ie etc mr mrs ms dr inc ltd co corp vs st no art sec fig cf al".split())      # a full stop after these doesn't end a sentence
 GAP = re.compile(r"\[\s*(?:\.\.\.|…)\s*\]|\.\s?\.\s?\.\.?|…|\[[^\]\w]*\]")
 SHOWS_STOP = re.compile(r"[^\W_][\"”’)\]]*[.!?]\s*(?:\[?\s*(?:\.\s?\.\s?\.|…))")      # "in writing. ... the insurer": the quote itself shows the sentence ended
@@ -99,7 +101,8 @@ def _cut_number(source: Source, last: int) -> str | None:
         if (joined in DASHES and joined or not joined and to > last + 1) and end < len(w) and w[end].text[0].isdigit(): return f'the number goes on: "{source.original(last, end)}"'
     if last + 1 == len(w) or not w[last].text[-1].isdigit() or source.text[w[last].end:w[last + 1].start].strip(" \n\t-"): return None
     after = w[last + 1].text
-    return f'the number goes on: "{source.original(last, last + 1)}"' if after in BIGGER or after[0] == "^" or "/" in after else None
+    short = after in SHORT_BIG and w[last].end == w[last + 1].start                    # 5m, 20k
+    return f'the number goes on: "{source.original(last, last + 1)}"' if after in BIGGER or short or after[0] == "^" or "/" in after else None
 
 
 def _list_start(source: Source, first: int) -> int | None:
@@ -208,14 +211,23 @@ def _pieces(quote: str) -> list[list[str]]:
     return [p for p in ([w.text for w in words(x)] for x in GAP.split(quote)) if p]
 
 
+def _starts_sentence(source: Source, i: int) -> bool:
+    """A capital, or a clause number on a new line with a capital after it: "1.2 We will pay"."""
+    w, text = source.words, source.text
+    numbered = w[i].text[0].isdigit() and i + 1 < len(w) and "\n" in text[w[i - 1].end:w[i].start]
+    return text[w[i + numbered].start].isupper()
+
+
 def _joins_sentences(source: Source, a: int, b: int) -> bool:
     """ "We will pay ... dental bills", when the source says "We will pay hospital bills. You must pay dental bills."
     True if a sentence ends inside the gap and the quote picks up again in the middle of a later one. List items are fine."""
     w = source.words
     if any(i in source.labels or i in source.bullets for i in range(a + 1, b + 1)): return False
     ends = [i for i in range(a, b) if re.match(r"\s?[\"”’)\]]*[.!?][\"”’)\]]*\s+[\"“‘(\[]*$", source.text[w[i].end:w[i + 1].start])
-            and source.text[w[i + 1].start].isupper() and w[i].text not in SHORT_FORMS and len(w[i].text) > 1]
-    return bool(ends) and ends[-1] != b - 1
+            and _starts_sentence(source, i + 1) and w[i].text not in SHORT_FORMS and len(w[i].text) > 1]
+    if not ends: return False
+    begins = ends[-1] + 1
+    return b not in (begins, begins + 1 if w[begins].text[0].isdigit() else begins)     # the quote may leave out a clause number
 
 
 def _judge(quote: str, source: Source, first: int, ends: list[int]) -> Check:
@@ -273,35 +285,53 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
 
 
 # A straight quote opens only when no letter or digit comes before it, so 5" (inches) can't swallow the real quote after it.
-PAGES = r"(?<![a-z])(?:p\.|pp\.|pg\.|pages?)\s*(?P<page>\d+(?:\s*(?:[-–—]|and|&)\s*\d+)?)"
-AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:,?[^\S\n]*(?:on\s+|see\s+)?|[\(\[][^()\[\]\n\"“‘]{{0,60}}?){PAGES})?"      # (page 3), or (policy.pdf, page 3)
-BEFORE = re.compile(rf"{PAGES}\s*(?::|says|states|reads)[\s*_]*$", re.I)
+PAGES = r"(?<![a-z])(?:p\.|pp\.|pg\.|pages?|(?:pp?|pg)(?=\d))\s*(?P<page>\d+(?:\s*(?:[-–—]|and|&)\s*\d+)?)"
+AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\s+)?|(?:\n[^\S\n]*)?[\(\[][^()\[\]\n\"“‘]{{0,60}}?){PAGES})?"      # (page 3), or (policy.pdf, page 3)
+BEFORE = re.compile(rf"{PAGES}(?:\s*,|[^.;:!?\n\"“”|\d]{{0,50}}?(?::|\b(?:says|states|reads)\b[,:]?))[\s*_]*$", re.I)      # Page 3: / on page 3, / page 3 of the policy says
 CURLY = re.compile(rf"“(?P<text>[^“”]{{8,}}?)”{AFTER}", re.I)      # may have straight quotes inside
+LOW = re.compile(rf"„(?P<text>[^„“”\"]{{8,}}?)[“”\"]{AFTER}", re.I)
 QUOTED = re.compile(rf"(?:[“«]|(?<!\w)\")(?P<text>[^“”«»\"]{{8,}}?)[”»\"]{AFTER}", re.I)
 SINGLE = re.compile(rf"(?:‘|(?<!\w)')(?=\S)(?P<text>(?:[^'‘’\n]|(?<=\w)['’](?=\w)){{8,}}?)['’](?!\w){AFTER}", re.I)      # the ' in "insurer's" doesn't end it
 
 
 def _quotations(text: str) -> list[re.Match]:
     out = []
-    for kind in (CURLY, QUOTED, SINGLE): out += [m for m in kind.finditer(text) if not any(m.start() < d.end() and d.start() < m.end() for d in out)]
-    return out
+    for kind in (LOW, CURLY, QUOTED, SINGLE): out += [m for m in kind.finditer(text) if not any(m.start() < d.end() and d.start() < m.end() for d in out)]
+    return sorted(out, key=re.Match.start)
 
 
-def _page_of(m: re.Match) -> int | tuple[int, int] | None:
-    before = None if m["page"] else BEFORE.search(m.string, max(0, m.start() - 40), m.start())
-    return page_number(m["page"] or (before and before["page"]))
+def _page_of(m: re.Match, after: int = 0) -> int | tuple[int, int] | None:
+    """`after` is where the quotation before this one ends, so its page isn't taken for this one's."""
+    before = None if m["page"] else BEFORE.search(m.string, max(after, m.start() - 90), m.start())
+    return page_number(m["page"] or (before and before["page"]) or _page_column(m))
+
+
+def _page_column(m: re.Match) -> str | None:
+    """In a table, the page is in the column headed "Page"."""
+    cells = lambda line: [c.strip(" *_\t") for c in line.strip().strip("|").split("|")]
+    begin, end = m.string.rfind("\n", 0, m.start()) + 1, m.string.find("\n", m.end())
+    row, above = m.string[begin:end if end >= 0 else None], m.string[:begin].split("\n")[:-1]
+    if not row.lstrip().startswith("|"): return None
+    while len(above) > 1 and above[-2].lstrip().startswith("|"): above.pop()
+    head = [re.fullmatch(r"(?:page|pg\.?|p\.)(?:\s*(?:no\.?|number|#))?s?", c, re.I) is not None for c in cells(above[-1])] if above else []
+    return cells(row)[head.index(True)] if True in head and len(cells(row)) == len(head) else None
 
 
 def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     """Checks every quotation in a piece of writing. Shorter ones are skipped: they're names for things, not evidence."""
-    found = [(m.start(), m["text"], _page_of(m)) for m in _quotations(answer)] + list(_block_quotes(answer, least))
+    answer = unescape(answer)                                                          # &quot; is a quote mark
+    marks = _quotations(answer)
+    found = [(m.start(), m["text"], _page_of(m, last.end() if last else 0)) for last, m in zip([None] + marks, marks)] + list(_block_quotes(answer, least))
     return [c for c in (check(q, source, page, least) for _, q, page in sorted(found, key=lambda x: x[0])) if c.verdict != TOO_SHORT]
+
+
+QUOTE_MARK = r"[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?>"      # a block quote can sit in a list: "1. > ..."
 
 
 def _block_quotes(answer: str, least: int):
     """Markdown block quotes ("> ..."). Each paragraph is one quote. One with a quotation inside it is left to _quotations."""
-    for block in re.finditer(r"(?:^[ \t]*>[^\n]*(?:\n|\Z))+", answer, re.M):
-        lines = [re.sub(r"^[ \t>]+", "", x) for x in block[0].split("\n")]
+    for block in re.finditer(rf"(?:^{QUOTE_MARK}[^\n]*(?:\n|\Z))+", answer, re.M):
+        lines = [re.sub(rf"^{QUOTE_MARK}[ \t>]*", "", x) for x in block[0].split("\n")]
         lines = ["" if re.match(r"(?:[—–]|--?\s)|\[!", x) else x for x in lines]           # "— Policy, page 3" says who, not what
         for text in re.split(r"\n\s*\n", "\n".join(lines)):
             page = re.search(rf"\s*[\(\[]?{PAGES}[\)\]]?\.?\s*$", text, re.I)

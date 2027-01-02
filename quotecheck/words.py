@@ -37,7 +37,9 @@ class Word:
     end: int
 
 
-ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹", "&": "and"}
+MONEY = set("$€£¥₹")
+ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹", "&": "and", "lakhs": "lakh", "lac": "lakh", "lacs": "lakh", "crores": "crore"}
+AMOUNT = {"k": "thousand", "m": "million", "mn": "million", "b": "billion", "bn": "billion", "tn": "trillion", "trn": "trillion", "cr": "crore"}      # $5m, ₹20 cr
 
 
 def _negated(t: str) -> str | None:
@@ -64,6 +66,7 @@ def words(text: str) -> list[Word]:
             if m["initials"]: t = t.replace(".", "")           # "U.S." and "US"
             if t == "cent" and out and out[-1].text == "per": out[-1] = Word("%", out[-1].start, m.end()); continue
             t = NUMBER.get(t) or ONE_SIGN.get(t, t)
+            if t in AMOUNT and len(out) > 1 and out[-1].text[-1].isdigit() and out[-2].text in MONEY and not text[out[-1].end:m.start()].strip(): t = AMOUNT[t]
             if verb := _negated(t):                            # "can't", "cannot" and "can not" are all: can, not
                 out += [Word(verb, m.start(), m.end()), Word("not", m.start(), m.end())]; continue
         if out and t == out[-1].text and t.isdigit() and text[out[-1].end:m.start()].strip() == "(" and text[out[-1].start:out[-1].end].isdigit() != m[0].isdigit():

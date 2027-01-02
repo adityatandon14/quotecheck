@@ -72,7 +72,7 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 | line breaks, and words split across lines | every digit, minus sign and decimal point |
 | capitals, curly quotes, punctuation | %, $, ₹, €, <, > |
 | "can't", "cannot" and "can not" | |
-| "percent" and "%", "Rs" and "₹", "U.S." and "US", "and" and "&" | fractions: 1/3 isn't 1-3 |
+| "percent" and "%", "Rs" and "₹", "U.S." and "US", "and" and "&", "$5m" and "$5 million" | fractions: 1/3 isn't 1-3 |
 | "policy holder" and "policyholder" | |
 | "one hundred and eighty", "180" and "thirty (30)", "30" | a rating of A+ isn't an A |
 | a list label left out of a quote, such as (a) | |

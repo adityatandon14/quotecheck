@@ -364,3 +364,51 @@ def test_more_words_that_change_a_limit_are_shown():
     assert "or above" in check("It applies to persons aged 61 years", Source("It applies to persons aged 61 years or above.")).differences[0]
     text = "We refund 75% if you cancel within one month, 50% within three months."
     assert "50" in check("We refund 75% if you cancel within ... three months", Source(text)).differences[0]
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The insurer will pay $5m for each claim made.", "The insurer will pay $5"),
+    ("The insurer will pay £20k for each claim made.", "The insurer will pay £20"),
+    ("The insurer will pay ₹20 cr for each claim made.", "The insurer will pay ₹20"),
+    ("The plan covers up to 20k members a year.", "The plan covers up to 20"),
+    ("The insurer will pay $5bn for each claim made.", "The insurer will pay $5m for each claim made")])
+def test_part_of_a_short_amount_fails(text, quote): assert not check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The insurer will pay $5m for each claim made.", "The insurer will pay $5 million for each claim made"),
+    ("Cover is limited to Rs 20 lakhs a year.", "Cover is limited to ₹20 lac a year"),
+    ("The pipe must be 5 m long at least.", "The pipe must be 5 m long")])
+def test_short_amounts_match_the_long_form(text, quote): assert check(quote, Source(text)).ok
+
+
+CLAUSES = "1.1 We will pay for emergency treatment abroad.\n1.2 We will pay for a hotel room after a delay.\n1.3 Costs before admission are covered for 30 days.\n"
+
+
+def test_dots_cannot_join_two_numbered_clauses():
+    assert check("We will pay for emergency treatment ... are covered for 30 days", Source(CLAUSES)).verdict == "misleading cut"
+    assert check("We will pay for emergency treatment abroad ... We will pay for a hotel room", Source(CLAUSES)).ok
+
+
+WRONG = "Cover ends when the policy is cancelled"      # it's on page 3
+
+
+@pytest.mark.parametrize("answer", [
+    f'"{WRONG}" — page 1', f'"{WRONG}" [p1]', f'"{WRONG}"\n(page 1)', f'According to page 1, "{WRONG}"', f'Page 1 of the policy says "{WRONG}"', f'On page 1, the policy states: "{WRONG}"',
+    f'| Claim | Quote | Page |\n|---|---|---|\n| other | "nothing" | 3 |\n| end | "{WRONG}" | 1 |'])
+def test_more_ways_to_give_a_page_are_read(answer, source):
+    c, = check_answer(answer, source); assert c.verdict == "wrong page"
+
+
+@pytest.mark.parametrize("answer", [
+    f'"A member must report a claim within 30 days" (page 1), "{WRONG}"',            # page 1 belongs to the quote before
+    f'Unlike page 1, page 3 says "{WRONG}"',
+    f'Page 1 is about claims. The policy says "{WRONG}"',
+    f'| Quote | Claim |\n|---|---|\n| "{WRONG}" | 1 |'])
+def test_a_page_about_something_else_is_not_used(answer, source): assert all(c.ok for c in check_answer(answer, source))
+
+
+@pytest.mark.parametrize("answer", [
+    "„A member must report a claim within 60 days“", "&quot;A member must report a claim within 60 days&quot;",
+    "1. > A member must report a claim within 60 days", "- > A member must report a claim within 60 days\n- > other"])
+def test_more_quote_marks_are_checked(answer, source): assert check_answer(answer, source)[0].verdict == "changed"
