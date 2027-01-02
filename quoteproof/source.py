@@ -14,6 +14,8 @@ LABEL = re.compile(rf"(?:(?<=[;:.,])|(?<=\band)|(?<=\bor))(?:\s+\({_L}\)|[ \t]*\
 
 BULLET = re.compile(r"^[ \t]*(?:[•▪●◦‣⁃∙·○■□➢➤\uf0b7\uf0a7]|[-–—*](?=\s))[ \t]*(?=\S)", re.M)      # the same, for lists without letters or numbers
 
+CITATION = re.compile(r"(?:(?<=[^\W\d_])|(?<=[.,;:)\"”])[ \t]?)\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]")      # paid.[12] or paid[3, 4], not "within [30] days"
+
 
 def _shape(line: str) -> str: return re.sub(r"\d+", "#", line.strip().casefold())
 
@@ -52,6 +54,8 @@ class Source:
         self.words = words(self.text)
         at = {m.start(m.lastindex) for m in LABEL.finditer(self.text)}
         self.labels = {i for i, w in enumerate(self.words) if w.start in at}
+        spans = [m.span() for m in CITATION.finditer(self.text)]
+        self.citations = {i for i, w in enumerate(self.words) if any(a <= w.start < b for a, b in spans)} if spans else set()
         begins = {m.end() for m in BULLET.finditer(self.text)}
         self.bullets = {i for i, w in enumerate(self.words) if begins & {w.start, w.start - 1}}      # an item can open with a quote mark
         self.line = "\x1f" + "\x1f".join(w.text for w in self.words) + "\x1f"

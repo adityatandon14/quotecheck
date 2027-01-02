@@ -831,3 +831,77 @@ def test_keep_says_so_when_it_cannot_write_the_claims(tmp_path, capsys):
 def test_a_page_under_quote_marks_inside_a_block_quote_is_checked():
     answer = '> "Members may appeal to the board within 30 days"\n> — Policy, page {}'
     assert [check_answer(answer.format(n), TWO_PAGES)[0].verdict for n in (1, 2)] == ["wrong page", "found"]
+
+
+@pytest.mark.parametrize("text, quote, shows", [
+    ("No claim, however small, will be paid without a receipt.", "will be paid without a receipt", "No claim"),
+    ("The policy covers fire. Not covered: loss from flood and storm.", "loss from flood and storm", "Not covered"),
+    ("What we exclude:\nDamage by pests\nLoss from flood and storm", "Loss from flood and storm", "What we exclude"),      # a PDF often loses the bullets
+    ("Cover includes everything but loss from flood and storm.", "loss from flood and storm", "everything but"),
+    ("There is little evidence that the product cures the disease.", "the product cures the disease", "little evidence that"),
+    ("Critics say the company hid its losses from investors.", "the company hid its losses from investors", "Critics say"),
+    ("The jury was told that the company hid its losses.", "the company hid its losses", "told that"),
+    ("The insurer may pay the claim in full.", "pay the claim in full", "may"),
+    ("The insurer could have paid the claim in full.", "paid the claim in full", "could have"),
+    ("The company plans to cut 500 jobs in Europe.", "cut 500 jobs in Europe", "plans to"),
+    ("The company is expected to pay a dividend of $5.", "pay a dividend of $5", "expected to"),
+    ("Net income was (1,234) for the year.", "Net income was 1,234 for the year", "(1,234)"),                               # how accounts write a loss
+    ("The result was (5.2) million for the year.", "The result was 5.2 million for the year", "(5.2)"),
+])
+def test_a_denial_a_plan_or_a_loss_beside_a_quote_is_shown(text, quote, shows):
+    c = check(quote, Source(text))
+    assert c.ok and any(shows in d for d in c.differences)
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The office opens at 10:30 on most working days.", "on most working days"),
+    ("The policy has two parts: the insurer pays the claim.", "the insurer pays the claim"),
+    ("From May pay rises by 5% each year.", "pay rises by 5% each year"),
+    ("The member has to pay the first part.", "pay the first part"),
+    ("Net income was (1,234) for the year.", "Net income was (1,234) for the year"),
+    ("The rule (2.1) applies to every member.", "The rule (2.1) applies to every member"),
+    ("There is good evidence that the product cures the disease.", "the product cures the disease"),
+])
+def test_ordinary_wording_near_a_denial_or_plan_shows_no_note(text, quote): assert check(quote, Source(text)).ok and not check(quote, Source(text)).differences
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The insurer shall pay the claim.[12] It shall also notify the member.", "The insurer shall pay the claim. It shall also notify the member"),
+    ("The drug reduced deaths[3, 4] in older patients.", "The drug reduced deaths in older patients"),
+    ("The drug reduced deaths. [5–7] It had few side effects.", "The drug reduced deaths. It had few side effects"),
+    ("The rate is 7.50% a year on deposits.", "The rate is 7.5% a year on deposits"),
+    ("The plant costs $5.0 million to build.", "The plant costs $5 million to build"),
+])
+def test_citation_marks_and_trailing_zeros_do_not_fail_an_honest_quote(text, quote): assert check(quote, Source(text)).ok and check(text, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("Pay the rent within [30] days of the notice.", "Pay the rent within days of the notice"),      # a number in a template, not a citation
+    ("It applies to version 2.10 of the software.", "It applies to version 2.1 of the software"),
+    ("The rate is 7.05% a year on deposits.", "The rate is 7.5% a year on deposits"),
+    ("The insurer shall not[12] pay the claim in full.", "The insurer shall pay the claim in full"),
+])
+def test_numbers_that_matter_still_fail(text, quote): assert not check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("answer", ['"{}" (p 1)', '"{}" (Page one)', '"{}". (Page 1)', '"{}"; page 1', 'Page 1, paragraph 2: "{}"', 'As page 1 puts it, "{}"'])
+def test_a_page_in_still_more_places_is_checked(answer):
+    quote = "Members may appeal to the board within 30 days"
+    assert [c.verdict for c in check_answer(answer.format(quote), TWO_PAGES)] == ["wrong page"]
+    assert [c.verdict for c in check_answer(answer.replace("age 1", "age 2").replace("p 1", "p 2").replace("one", "two").format(quote), TWO_PAGES)] == ["found"]
+
+
+@pytest.mark.parametrize("between", [". (page 2) ", "; page 2 says "])
+def test_a_page_before_the_next_quote_stays_with_it(between):
+    assert all(c.ok for c in check_answer(f'"The insurer shall pay hospital bills in full"{between}"Members may appeal to the board within 30 days"', TWO_PAGES))
+
+
+@pytest.mark.parametrize("answer", ["Supporting text: {}", "Relevant passage: {}", "### Quote\n\n{}", "**Quote**\n{}", "| Claim | Supporting text |\n|---|---|\n| Appeals | {} |"])
+def test_more_labels_for_a_quote_are_read(answer):
+    assert [c.verdict for c in check_answer(answer.format("Members may appeal to the board within 90 days"), TWO_PAGES)] == ["changed"]
+
+
+@pytest.mark.parametrize("wrap", ["{}", "```json\n{}\n```", "Here you go:\n\n```json\n{}\n```\n"])
+def test_json_saved_as_text_is_read_as_claims(wrap):
+    claims = [{"claim": "You have a month to appeal to the board", "quote": "Members may appeal to the board within 30 days", "page": n} for n in (1, 2)]
+    assert [c.verdict for c in check_answer(wrap.format(json.dumps(claims, indent=1)), TWO_PAGES)] == ["wrong page", "found"]      # the claim isn't a quote
