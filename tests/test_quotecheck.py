@@ -1145,3 +1145,8 @@ def test_ordinary_sentences_around_a_quote_add_no_note(text, quote):
     ("Take ½ tablet every day with food.", "Take 1½ tablet every day with food", False),
 ])
 def test_a_half_written_as_a_fraction_or_a_decimal(text, quote, ok): assert check(quote, Source(text)).ok is ok
+
+
+def test_double_corner_quote_marks_are_read():
+    source = Source("Members must report a claim within 30 days of returning home.")
+    assert [c.ok for c in check_answer("『Members must report a claim within 60 days of returning home』 and 『report a claim within 30 days』", source)] == [False, True]

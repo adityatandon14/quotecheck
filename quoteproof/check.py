@@ -554,7 +554,7 @@ def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     answer, claims = _json_claims(answer)
     answer = re.sub(r"<(blockquote|q|quote)\b[^>]*?\bpage(?:_?(?:no|number))?\s*=\s*[\"']?(\d+(?:\s*[-–]\s*\d+)?)[^>]*>(.*?)</\1>", r"“\3” (page \2)", answer, flags=re.I | re.S)      # <quote page="2">
     answer = unescape(re.sub(r"<(/?)(?:blockquote|q|quote)\b[^>]*>", lambda m: "”" if m[1] else "“", answer, flags=re.I))      # &quot; is a quote mark
-    answer = re.sub(r"(?<!`)``(?!`)([^`\n]{8,}?)''", r"“\1”", answer.translate({ord("‹"): "«", ord("›"): "»", ord("「"): "“", ord("」"): "”", ord("＂"): '"', ord("❝"): "“", ord("❞"): "”"}))      # LaTeX writes ``...''
+    answer = re.sub(r"(?<!`)``(?!`)([^`\n]{8,}?)''", r"“\1”", answer.translate({ord("‹"): "«", ord("›"): "»", ord("「"): "“", ord("」"): "”", ord("『"): "“", ord("』"): "”", ord("＂"): '"', ord("❝"): "“", ord("❞"): "”"}))      # LaTeX writes ``...''
     answer = re.sub(rf"\b(page )({'|'.join(_ONES[1:])})\b", lambda m: m[1] + NUMBER[m[2].lower()], answer, flags=re.I)      # (page one)
     answer = _mark_unmarked(answer, least)
     marks = _quotations(answer)
