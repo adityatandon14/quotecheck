@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from decimal import Decimal
 from difflib import SequenceMatcher
 from html import unescape
 
@@ -24,6 +25,10 @@ TAKES_BACK = {"however", "but", "except", "unless"}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
 SHORT_BIG = set("k m mn b bn t tn trn l cr x".split())
+SCALE = {"thousand": 10**3, "lakh": 10**5, "million": 10**6, "crore": 10**7, "billion": 10**9, "trillion": 10**12}
+UNITS = set("day days week weeks month months year years hour hours minute minutes am pm mg mcg g kg ml l km cm mm m mph kmh kb mb gb tb miles metres meters feet inches times".split())
+# Limits an ellipsis can hide without a "not": "will pay ... $500" from "will pay at least $500".
+HIDDEN_LIMIT = re.compile(r"\b(?:at (?:least|most)|up to|(?:less|more|fewer) than|half|part of|limited to|restricted to|save (?:for|those|where|that|as)|business|working|partly|partially|sometimes|normally|usually|generally|maximum|minimum)\b")
 DASHES = set("-–—‐‑−")
 SHORT_FORMS = set("eg ie etc mr mrs ms dr inc ltd co corp vs st no art sec fig cf al".split())      # a full stop after these doesn't end a sentence
 GAP = re.compile(r"\[\s*(?:\.\.\.|…)\s*\]|\.\s?\.\s?\.\.?|…|\[[^\]\w]*\]")
@@ -100,6 +105,7 @@ def _limit(source: Source, i: int) -> bool:
 def _half_number(source: Source, first: int) -> str | None:
     """A quote that starts inside an amount: "two hundred" from "one thousand two hundred", or "60 days" from "30 to 60 days"."""
     w = source.words
+    if first and w[first].text[0].isdigit() and w[first - 1].text[-1].isdigit() and source.text[w[first - 1].end:w[first].start] == ":": return f'the number starts earlier: "{source.original(first - 1, first)}"'
     number = first + (w[first].text in MONEY)
     if not first or number == len(w) or not w[number].text[0].isdigit(): return None
     joined, before = source.text[w[first - 1].end:w[first].start].strip(), first - 1
@@ -112,6 +118,7 @@ def _cut_number(source: Source, last: int) -> str | None:
     """A quote or a piece of one that stops inside an amount: "$5" from "$5 million", or "30" from "30%" or "30 to 60"."""
     w = source.words
     if w[last].text[-1].isdigit():
+        if re.match(r":\d", source.text[w[last].end:]): return f'the number goes on: "{source.original(last, last + 1)}"'      # 5:30, or 1:10
         if m := re.match(r"(?:[\u00a0\u202f ]\d{3})+(?![\d.,]*\d)", source.text[w[last].end:]):      # 1 000 000, the way French and Swiss texts write it
             sure = len(m[0]) > 4 or m[0][0] != " " or last and w[last - 1].text in MONEY
             if sure and len(w[last].text) <= 3: return f'the number goes on: "{source.text[w[last].start:w[last].end] + m[0]}"'
@@ -196,6 +203,8 @@ def _after(source: Source, last: int) -> list[str]:
     if last + 1 < len(w) and w[last + 1].text in ("not", "never") and "," in source.text[w[last].end:w[last + 1].start]:
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     between = source.text[w[last].end:w[last + 1].start] if last + 1 < len(w) else ""
+    if last + 1 < len(w) and w[last].text[-1].isdigit() and w[last + 1].text in UNITS and not between.strip(" \n\t-"):
+        return [f'note: the sentence goes on "{source.original(last, last + 1)}"']
     if between and w[last + 1].text in TAKES_BACK and re.search(r"[.;]", between):      # "We pay hospital bills. However, room rent is not covered."
         return [f'note: the next part starts "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     if last + 1 < len(w) and _limit(source, last + 1) and not re.search(r"[.;:!?]", between):
@@ -269,18 +278,23 @@ def _judge(quote: str, source: Source, first: int, ends: list[int]) -> Check:
     joins = [_joins_sentences(source, a, b) for a, b in gaps]
     if any(joins) and not SHOWS_STOP.search(quote): return Check(quote, CUT, where, text, ['the "..." joins parts of two different sentences'])
     turned = [f'note: the part left out contains "{w}"' for w in hidden if TURNS.match(w)][:1]
-    limits = turned or [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1] or ['note: the "..." skips to a later sentence'] * any(joins)
+    limits = turned or [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1] or [f'note: the part left out contains "{m[0]}"' for m in [HIDDEN_LIMIT.search(" ".join(hidden))] if m] or ['note: the "..." skips to a later sentence'] * any(joins)
     if numbers := [source.original(i, i) for a, b in gaps for i in range(a + 1, b) if source.words[i].text[0].isdigit() and i not in source.labels]:
         limits.append(f'note: the part left out has other numbers in it: {", ".join(numbers[:3])}')
     return Check(quote, FOUND if len(ends) == 1 else SHORTENED, where, text, limits + _condition(source, first, ends[-1]))
 
 
-def check(quote: str, source: Source, page: int | str | tuple[int, int] | None = None, least: int = 4) -> Check:
-    """`page` is the page the answer claims, if it gives one: 3, "p. 3", "3-4" or (3, 4). `least` is the fewest words that count as evidence."""
-    page = page if isinstance(page, tuple) else page_number(page)
-    pieces, pages = _pieces(quote), page if isinstance(page, tuple) else (page, page)
-    on = lambda first, last: page is None or source.page(first) <= pages[1] and pages[0] <= source.page(last)
-    if sum(map(len, pieces)) < least: return Check(quote, TOO_SHORT)
+def _other_amounts(pieces: list[list[str]]):
+    """The same amounts written the other ways: "10 lakh" and "10,00,000", or "$5 million" and "$5,000,000"."""
+    text = "\x1e".join(" ".join(p) for p in pieces)
+    plain = lambda n: format(n.normalize(), "f")
+    ways = [re.sub(rf"(?<![^ \x1e])(\d+(?:\.\d+)?) ({'|'.join(SCALE)})(?![^ \x1e])", lambda m: plain(Decimal(m[1]) * SCALE[m[2]]), text)]
+    ways += [re.sub(r"(?<![^ \x1e])\d{4,}(?![^ \x1e])", lambda m: f"{plain(Decimal(m[0]) / n)} {name}" if int(m[0]) >= n else m[0], ways[0]) for name, n in SCALE.items()]
+    return [[p.split(" ") for p in x.split("\x1e")] for x in dict.fromkeys(ways) if x != text]
+
+
+def _places(pieces: list[list[str]], source: Source) -> list[tuple[int, list[int]]]:
+    """Every place where the pieces follow each other in the source."""
     matches, at = [], source.find(pieces[0])
     while at >= 0:
         ends, here = [at + len(pieces[0]) - 1], at
@@ -290,6 +304,16 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
             ends += [nxt, nxt + len(p) - 1]
         if here is not None: matches.append((at, ends))
         at = source.find(pieces[0], at + 1)
+    return matches
+
+
+def check(quote: str, source: Source, page: int | str | tuple[int, int] | None = None, least: int = 4) -> Check:
+    """`page` is the page the answer claims, if it gives one: 3, "p. 3", "3-4" or (3, 4). `least` is the fewest words that count as evidence."""
+    page = page if isinstance(page, tuple) else page_number(page)
+    pieces, pages = _pieces(quote), page if isinstance(page, tuple) else (page, page)
+    on = lambda first, last: page is None or source.page(first) <= pages[1] and pages[0] <= source.page(last)
+    if sum(map(len, pieces)) < least: return Check(quote, TOO_SHORT)
+    matches = _places(pieces, source) or next(filter(None, (_places(p, source) for p in _other_amounts(pieces))), [])
     if not matches and len(pieces) == 1: matches = _heading_and_item(pieces[0], source)
     if matches:
         on_page = [m for m in matches if on(m[0], m[1][-1])]

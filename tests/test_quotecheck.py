@@ -478,3 +478,51 @@ def test_unable_and_fails_are_shown():
 def test_a_writers_own_remark_and_zero_cents_do_not_fail_an_honest_quote():
     assert check("The fee is $5,000 a year [emphasis added]", Source("The fee is $5,000.00 a year.")).ok
     assert not check("The fee is $5,000 a year", Source("The fee is $5,000.50 a year.")).ok
+
+
+@pytest.mark.parametrize("text, quote, lost", [
+    ("The insurer shall pay at least $500 for each claim.", "The insurer shall pay ... $500 for each claim", "at least"),
+    ("The insurer will pay half of all hospital bills.", "The insurer will pay ... all hospital bills", "half"),
+    ("A refund is due within 30 business days of cancellation.", "A refund is due within 30 ... days of cancellation", "business"),
+    ("All claims, save those for theft, will be settled in 30 days.", "All claims ... will be settled in 30 days", "save those"),
+    ("Coverage is limited to emergencies and is void if fraud is found.", "Coverage is ... void if fraud is found", "limited to"),
+    ("The insurer normally pays for surgery abroad.", "The insurer ... pays for surgery abroad", "normally")])
+def test_a_limit_behind_dots_is_shown(text, quote, lost):
+    c = check(quote, Source(text)); assert c.ok and any(f'"{lost}"' in d for d in c.differences)
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("Notice must be given by 5:30 pm on the day.", "Notice must be given by 5"), ("Notice must be given by 5:30 pm on the day.", "30 pm on the day"),
+    ("Mix the syrup and water at 1:10 each day.", "Mix the syrup and water at 1")])
+def test_half_a_time_or_ratio_fails(text, quote): assert check(quote, Source(text)).verdict == "misleading cut"
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The dose is 5 mg per kg each day.", "The daily dose is 5"), ("The daily dose is 5mg for each child.", "The daily dose is 5"), ("The waiting period is 24 months for cataract.", "The waiting period is 24"),
+    ("Claims close at 5 pm each day.", "Claims close at 5")])
+def test_a_number_without_its_unit_is_shown(text, quote):
+    c = check(quote, Source(text.replace("The dose", "The daily dose"))); assert c.ok and "goes on" in c.differences[0]
+
+
+def test_a_minus_grade_is_not_the_plain_grade():
+    text = "Grade B- or better is required. A rating of BBB- is the lowest we accept."
+    assert check("Grade B or better is required", Source(text)).verdict == "changed"
+    assert check("A rating of BBB is the lowest we accept", Source(text)).verdict == "changed"
+    assert check("Grade B- or better is required", Source(text)).verdict == "found"
+    assert check("Part A Scope of this cover", Source("Part A- Scope of this cover")).ok
+    assert check("Class A and B-type hospitals are covered", Source("Class A- and B-type hospitals are covered")).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("Claims must be filed by 31st March 2027 at the latest.", "Claims must be filed by 31 March 2027"), ("Claims must be filed by March 31, 2027 at the latest.", "Claims must be filed by March 31st, 2027"),
+    ("It starts on the 1st of April each year.", "It starts on the 1 of April each year"),
+    ("The sum insured is Rs. 10,00,000 per policy year.", "The sum insured is ₹10 lakh per policy year"), ("The sum insured is ₹1.5 crore per policy year.", "The sum insured is Rs 1,50,00,000 per policy year"),
+    ("The limit is $5 million for each event.", "The limit is $5,000,000 for each event"), ("The limit is $2,500,000 for each event.", "The limit is $2.5m ... each event")])
+def test_the_same_date_or_amount_written_another_way_passes(text, quote): assert check(quote, Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The sum insured is Rs. 10,00,000 per policy year.", "The sum insured is ₹1 lakh per policy year"), ("The sum insured is Rs. 10,00,000 per policy year.", "The sum insured is ₹10 crore per policy year"),
+    ("The limit is $5 million for each event.", "The limit is $500,000 for each event"), ("Claims must be filed by 31st March 2027.", "Claims must be filed by 21 March 2027"),
+    ("The 3rd claim in a year is reviewed.", "The 3 claim in a year is reviewed")])
+def test_a_different_date_or_amount_still_fails(text, quote): assert not check(quote, Source(text)).ok

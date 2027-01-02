@@ -24,6 +24,7 @@ WORD = re.compile(
     r"|(?P<fraction>(?<![\d/.,])\d{1,2}/\d{1,2}(?![\d/]))"
     r"|(?P<number>(?:(?<![\w)\]])[-−–])?\d+(?:[,.]\d+)*)"
     r"|(?P<grade>(?<![\w.])[A-Z]{1,3}\+(?![\w+]))"            # a rating of A+ isn't an A
+    r"|(?P<minus>(?<![\w.\-])(?:[A-F]|AAA?|BBB?|CCC?)[-−](?=[ \t]+(?![A-Z][a-z])(?!(?:and|or|to)\s+\w+-)|[.,;)\]\"”]|$))"            # nor is a B- a B
     r"|(?P<initials>(?<![\w.])[^\W\d_](?:\.[^\W\d_])+(?![^\W\d_]))"
     r"|(?P<word>[^\W\d_](?:[^\W\d_]|[\u00ad\u200b]|['’](?=[^\W\d_])|[-‐‑\u00ad](?:[ \t]*\n\s*)?(?=[^\W\d_]))*)"
     r"|(?P<sign><=|>=|[%‰$€£¥₹<>=±≤≥≠&])")
@@ -39,6 +40,8 @@ class Word:
 
 MONEY = set("$€£¥₹")
 ONE_SIGN = {"percent": "%", "rs": "₹", "inr": "₹", "&": "and", "lakhs": "lakh", "lac": "lakh", "lacs": "lakh", "crores": "crore"}
+_MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+ORDINAL_DAY = re.compile(rf"(?:(?<=\d)(?:st|nd|rd|th)(?=,?\s+(?:day\s+)?(?:of\s+)?(?:{_MONTHS})\b)|\b(?:{_MONTHS})\s+\d{{1,2}}(?P<after>st|nd|rd|th)\b)", re.I)      # 31st March is 31 March
 AMOUNT = {"k": "thousand", "m": "million", "mn": "million", "b": "billion", "bn": "billion", "tn": "trillion", "trn": "trillion", "cr": "crore"}      # $5m, ₹20 cr
 
 
@@ -49,11 +52,13 @@ def _negated(t: str) -> str | None:
 
 
 def words(text: str) -> list[Word]:
-    out = []
+    out, days = [], {m.start("after") if m["after"] else m.start() for m in ORDINAL_DAY.finditer(text)}
     for m in WORD.finditer(text):
         t = m[0]
+        if m.start() in days: continue
         if m["power"]: t = "^" + t.translate(POWERS)
         elif m["fraction"]: pass
+        elif m["minus"]: t = t.translate(SAME).casefold()
         elif m["point"]: t = "0" + t
         elif m["hundreds"]:
             n, rest = re.split(r"hundred", re.sub(r"[-‐‑\s]+", "", t.casefold())); rest = re.sub(r"^and", "", rest)
