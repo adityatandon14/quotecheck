@@ -2,13 +2,15 @@
 
 [![tests](https://github.com/adityatandon14/quotecheck/actions/workflows/test.yml/badge.svg)](https://github.com/adityatandon14/quotecheck/actions/workflows/test.yml)
 
-**Did the AI make that quote up? This checks, word by word.**
+**The AI says you have 60 days to claim. It gives you the quote and the page number. The policy says 30.**
 
-**The problem.** An AI reads a policy and tells you "a claim must be reported within 60 days", with a quote and a page number. The policy says 30. The quote looks like proof, so nobody opens the document.
+Would you have opened the document? A quote with a page number looks like proof.
 
-**What this does.** It compares every quote in an answer with the document. If a quote isn't really there, it says what's different. It doesn't use AI, so it gives the same result every time.
+quotecheck opens it for you. It compares every quote with the document, word by word, and tells you what changed. There's no AI in it, so it can't be talked into a wrong answer.
 
-**How well it works.** 772 quotes were altered to change their meaning. None get through now; on the first run, one did. Fuzzy matching, a common method, lets 573 through.
+**I altered 772 quotes to change what they mean. Fuzzy matching, a common way to check, let 573 through. quotecheck lets none through.** (The first run let one through. [Here's how the test was done](#why-not-just-search-the-text-or-use-fuzzy-matching).)
+
+**[Think you can beat it?](#beat-it)**
 
 [Try it](#try-it) · [Use it in your code](#in-your-code) · [The test](#why-not-just-search-the-text-or-use-fuzzy-matching) · [Limits](#what-it-cant-do)
 
@@ -37,6 +39,14 @@ BAD  not in source: members may appeal to an independent reviewer free of charge
 ```
 
 No dependencies for text files. PDFs need `pip install pypdf`. It exits with 1 if any quote is bad, so it can stop a build or a pipeline.
+
+## Beat it
+
+Write a quote that isn't what the document says but still gets an `ok`. Change a number, lose a "not", stitch two sentences together, hide something behind "...". Put it in `example/answer.md` and run the command above.
+
+If one gets through with no warning, [open an issue](https://github.com/adityatandon14/quotecheck/issues). It becomes a test, with your name on it.
+
+The harder one, which I haven't solved: a real quote that doesn't support the claim beside it. How do you catch that without asking another AI to judge?
 
 ## In your code
 
