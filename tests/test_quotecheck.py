@@ -584,3 +584,40 @@ def test_a_footnote_with_a_limit_is_shown():
     for plain in ("We say *the insurer will pay hospital bills*\n* Send receipts", "**The insurer will pay hospital bills**\n* Send receipts", "The insurer will pay hospital bills*"):
         assert not check("The insurer will pay hospital bills", Source(plain)).differences
     assert check("The insurer will pay hospital bills", Source("The insurer will pay hospital bills in exceptional cases.")).differences
+
+
+@pytest.mark.parametrize("text, quote, shows", [
+    ("At least 20 employees must vote in favour.", "20 employees must vote in favour", "At least"), ("More than 20 employees must vote.", "20 employees must vote", "More than"),
+    ("Up to 20 employees may attend.", "20 employees may attend", "Up to"), ("The plan pays approximately $500 per claim filed.", "$500 per claim filed", "approximately"),
+    ("The maximum fee is charged at no more than $20 a visit here.", "$20 a visit here", "more than"), ("The fee is a maximum of 5% of the loan.", "5% of the loan", "maximum of"),
+    ("Only members over 60 may apply for the discount.", "members over 60 may apply for the discount", "Only"), ("Some members are covered by the plan.", "members are covered by the plan", "Some"),
+    ("Few members are covered by the plan.", "members are covered by the plan", "Few")])
+def test_a_limit_just_before_the_quote_is_shown(text, quote, shows):
+    r = check(quote, Source(text)); assert r.verdict != "changed" and shows in " ".join(r.differences) and not check(text, Source(text)).differences
+
+
+@pytest.mark.parametrize("text, quote, shows", [
+    ("The premium for a member is $50 per month.", "The premium for a member is $50", "per month"), ("The premium for a member is $50/month.", "The premium for a member is $50", "month"),
+    ("The premium for a member is $50 a week.", "The premium for a member is $50", "a week"), ("Interest accrues daily at 12% p.a. from the due date.", "Interest accrues daily at 12%", "p.a"),
+    ("Interest on late rent is 12% per month.", "Interest on late rent is 12%", "per month"), ("The fee is $20 plus tax.", "The fee is $20", "plus tax"),
+    ("The rate for members is 5% above base.", "The rate for members is 5%", "above base"), ("The rate goes up by 50 basis points.", "The rate goes up by 50", "basis"), ("The rate goes up by 50 bps.", "The rate goes up by 50", "bps")])
+def test_what_an_amount_is_counted_in_is_shown(text, quote, shows):
+    r = check(quote, Source(text)); assert r.ok and shows in " ".join(r.differences) and not check(text, Source(text)).differences
+
+
+def test_an_amount_in_words_cut_short_fails():
+    text = Source("The member shall pay one thousand five hundred rupees.")
+    assert check("The member shall pay one thousand", text).verdict == "misleading cut" and check("The member shall pay one thousand five hundred rupees", text).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The cost was $50. A week later it rose again.", "The cost was $50"), ("There are some. Members are covered by the plan.", "Members are covered by the plan"), ("The loan is $500, plus the member gets a card.", "The loan is $500"),
+    ("The price is $20. Plus members get a card.", "The price is $20"), ("The room for members is over. 20 employees may attend.", "20 employees may attend"), ("It has 3 parts. Per the plan, we pay.", "It has 3 parts"),
+    ("The fund has one thousand. Five members may draw on it.", "The fund has one thousand")])
+def test_the_next_sentence_is_not_part_of_the_amount(text, quote): assert check(quote, Source(text)).ok and not check(quote, Source(text)).differences
+
+
+def test_a_range_at_the_very_end_of_the_document_is_still_a_range():
+    for text in ("The rule applies to sections 3-5.", "The rule applies to sections 3 to 5"):
+        assert check("The rule applies to sections 3", Source(text)).verdict == "misleading cut"
+    for text in ("The rule applies to sections 3", "The rule applies to sections 3 to"): assert check("The rule applies to sections 3", Source(text)).ok

@@ -27,9 +27,12 @@ CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a
 BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
 SHORT_BIG = set("k m mn b bn t tn trn l cr x".split())
 SCALE = {"thousand": 10**3, "lakh": 10**5, "million": 10**6, "crore": 10**7, "billion": 10**9, "trillion": 10**12}
-UNITS = set("day days week weeks month months year years hour hours minute minutes am pm mg mcg g kg ml l km cm mm m mph kmh kb mb gb tb miles metres meters feet inches times".split())
+UNITS = set("day days week weeks month months year years hour hours minute minutes am pm mg mcg g kg ml l km cm mm m mph kmh kb mb gb tb miles metres meters feet inches times bps basis".split())
 # Limits an ellipsis can hide without a "not": "will pay ... $500" from "will pay at least $500".
 HIDDEN_LIMIT = re.compile(r"\b(?:at (?:least|most)|up to|(?:less|more|fewer) than|half|part of|limited to|restricted to|save (?:for|those|where|that|as)|business|working|partly|partially|sometimes|normally|usually|generally|maximum|minimum)\b")
+# The same limits just before a quote that starts with the amount, and what an amount at the end of a quote is counted in.
+SIZED = re.compile(r"(?:\bnot? )?\b(?:at (?:least|most)|(?:more|less|fewer|greater|higher|lower) than|up to|over|under|exceeding|about|around|approximately|roughly|nearly|almost|(?:maximum|minimum)(?: of)?)$")
+RATE = re.compile(r"(?:per|pa|pm|plus|above|each|every|annually|monthly|weekly|daily|an? (?:hour|day|night|week|month|quarter|year|visit|person))\b")
 DASHES = set("-–—‐‑−")
 SHORT_FORMS = set("eg ie etc mr mrs ms dr inc ltd co corp vs st no art sec fig cf al".split())      # a full stop after these doesn't end a sentence
 GAP = re.compile(r"\[\s*(?:\.\.\.|…)\s*\]|\.\s?\.\s?\.\.?|…|\[[^\]\w]*\]")
@@ -126,10 +129,12 @@ def _cut_number(source: Source, last: int) -> str | None:
             if sure and len(w[last].text) <= 3: return f'the number goes on: "{source.text[w[last].start:w[last].end] + m[0]}"'
         if last > 1 and w[last - 1].text == "between" or last > 2 and w[last - 2].text == "between" and w[last - 1].text in MONEY:
             return f'the range goes on: "{source.original(last - 1, min(last + 2, len(w) - 1))}"'
-    if last + 2 < len(w) and w[last].text[-1].isdigit():
+    if last + 1 < len(w) and w[last].text[-1].isdigit():
         joined = source.text[w[last].end:w[last + 1].start].strip(); to = last + 1 + (w[last + 1].text == "to")
-        end = to + (w[to].text in MONEY)
+        end = to + (to < len(w) and w[to].text in MONEY)
         if (joined in DASHES and joined or not joined and to > last + 1) and end < len(w) and w[end].text[0].isdigit(): return f'the number goes on: "{source.original(last, end)}"'
+    if last and last + 2 < len(w) and w[last].text in SCALE and w[last - 1].text.isdigit() and w[last + 1].text.isdigit() and re.match(r"(?:\s+and)?\s+[a-z]", source.text[w[last].end:]):
+        return f'the number goes on: "{source.original(last - 1, last + 1)}"'            # "one thousand" from "one thousand five hundred"
     if last + 1 == len(w) or not w[last].text[-1].isdigit() or source.text[w[last].end:w[last + 1].start].strip(" \n\t-"): return None
     after = w[last + 1].text
     short = after in SHORT_BIG and w[last].end == w[last + 1].start                    # 5m, 20k
@@ -194,6 +199,11 @@ def _before(source: Source, first: int) -> list[str]:
     near = first - 2 if first > 1 and w[first - 1].text in ("the", "a", "an", "that") else first - 1
     if near >= 0 and w[near].text in CONDITIONS | {"whether"} and (w[near].text != "provided" or w[first - 1].text == "that") and not re.search(r"[.;:!?,]", source.text[w[near].end:w[first].start]):
         return [f'note: just before the quote it says "{source.original(near, first - 1)}"']      # "if the member has paid" isn't "the member has paid"
+    lead_in = [x.text for x in w[max(0, first - 4):first]]
+    while lead_in and re.search(r"[.;:!?,]", source.text[w[first - len(lead_in)].end:w[first].start]): lead_in.pop(0)
+    amount = w[first].text[0].isdigit() or w[first].text in MONEY
+    if amount and (m := SIZED.search(" ".join(lead_in))) or not amount and (m := re.search(r"\b(?:only|some|few|most)$", " ".join(lead_in))):
+        return [f'note: just before the quote it says "{source.original(first - len(m[0].split()), first - 1)}"']
     clear = True                                                                       # no comma yet between here and the quote
     for i in range(first - 1, max(-1, first - 40), -1):
         between = source.text[w[i].end:w[i + 1].start]
@@ -218,6 +228,8 @@ def _after(source: Source, last: int) -> list[str]:
     between = source.text[w[last].end:w[last + 1].start] if last + 1 < len(w) else ""
     if last + 1 < len(w) and w[last].text[-1].isdigit() and w[last + 1].text in UNITS and not between.strip(" \n\t-"):
         return [f'note: the sentence goes on "{source.original(last, last + 1)}"']
+    if last + 1 < len(w) and (w[last].text[-1].isdigit() or w[last].text == "%") and (between.strip() == "/" and w[last + 1].text.isalpha() or re.fullmatch(r"[ \t\u00a0]*\n?[ \t]*", between) and RATE.match(" ".join(x.text for x in w[last + 1:last + 3]))):
+        return [f'note: the sentence goes on "{source.original(last, min(last + 2, len(w) - 1))}"']
     if between and w[last + 1].text in TAKES_BACK and re.search(r"[.;]", between):      # "We pay hospital bills. However, room rent is not covered."
         return [f'note: the next part starts "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     if last + 1 < len(w) and _limit(source, last + 1) and not re.search(r"[.;:!?]", between):
