@@ -2,9 +2,15 @@
 
 [![tests](https://github.com/adityatandon14/quotecheck/actions/workflows/test.yml/badge.svg)](https://github.com/adityatandon14/quotecheck/actions/workflows/test.yml)
 
-An AI reads a policy and tells you "a claim must be reported within 60 days", with a quote and a page number. The policy says 30.
+**Did the AI make that quote up? This checks, word by word.**
 
-quotecheck compares every quote in an answer with the document, word by word. If a quote isn't really there, it says what's different. It doesn't use AI, so it gives the same result every time.
+**The problem.** An AI reads a policy and tells you "a claim must be reported within 60 days", with a quote and a page number. The policy says 30. The quote looks like proof, so nobody opens the document.
+
+**What this does.** It compares every quote in an answer with the document. If a quote isn't really there, it says what's different. It doesn't use AI, so it gives the same result every time.
+
+**How well it works.** 772 quotes were altered to change their meaning. None get through now; on the first run, one did. Fuzzy matching, a common method, lets 573 through.
+
+[Try it](#try-it) · [Use it in your code](#in-your-code) · [The test](#why-not-just-search-the-text-or-use-fuzzy-matching) · [Limits](#what-it-cant-do)
 
 ## Try it
 
@@ -63,9 +69,20 @@ Both fail, in opposite directions. The test prints NIST's digital identity rules
 
 Plain search breaks on PDF layout: a word split across two lines no longer matches. Fuzzy matching sees "SHALL" and "SHALL NOT" as almost the same sentence.
 
+<details>
+<summary><b>How the test was done, and the four honest quotes it throws out</b></summary>
+
 These two documents weren't used while writing the code. On the first run, 1 of the 772 false quotes got through: it stopped one word before "not". quotecheck now catches that, and the table shows the result after the fix. Two honest quotes were thrown out because they skipped a list label such as "a."; that's fixed too, so these documents are no longer unseen. The four thrown out now are counted as honest by the script, but each uses "..." to join parts of two different sentences. quotecheck rejects that on purpose. `python bench/run.py` repeats it.
 
+</details>
+
+
 ## What counts as the same
+
+Layout is ignored and meaning is kept. A line break doesn't matter. A missing "not" does.
+
+<details>
+<summary><b>The full list</b></summary>
 
 | Ignored | Kept |
 |---|---|
@@ -79,7 +96,14 @@ These two documents weren't used while writing the code. On the first run, 1 of 
 | page headers and footers | "not", "must", "may", "only" |
 | commas in big numbers | powers: 10² isn't 102 |
 
+</details>
+
+<details>
+<summary><b>What it does with "...", half amounts and dropped conditions</b></summary>
+
 A "..." is fine if it hides something harmless. If it hides a "not", or joins the start of one sentence to the middle of another, the quote fails. So does a quote that stops just before a "not" or a "no", or starts just after a "not", even when it's an item in a "shall not:" list. A list heading followed by one of its items passes, such as "We will not pay for cosmetic surgery". An item from a "We will not pay for:" or "Exclusions:" list passes with a warning that names the list. A quote that stops inside an amount fails, such as "$5" from "$5 million", "30" from "30 to 60" or "5" from "5:30 pm". If the sentence starts with "if" or "unless", goes on with a condition such as "only if", "up to", "after", "without", "to the extent" or "excluding", is followed by "However, ...", has a "no" a few words earlier, or has an "if" just before the quote, the quote passes with a warning. So does one that leaves out a word such as "prohibited", "refuses" or "excludes", or a limit such as "at least", "other than" or "limited to", one that stops before a unit or a year, such as "5" from "5 mg" or "3 March" from "3 March 2026", and one that follows "alleges" or "claimed that".
+
+</details>
 
 ## What it can't do
 
