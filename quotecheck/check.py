@@ -21,7 +21,9 @@ LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but
 GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while", "without", "solely", "exclusively", "insofar", "assuming", "during", "whichever", "barring"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
 LIMIT_PAIRS = {("save", "as"), ("at", "its"), ("for", "up"), ("to", "a"), ("for", "a"), ("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
                ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
-LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations))\b")
+LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|for (?:the first|\d+ (?:hour|day|week|month|year)s?)|(?:from|starting|beginning) (?:(?:in|on|from) )?(?:19|20)\d\d)\b")
+MONTH = re.compile(r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$")
+SAID = re.compile(r"\b(?:alleg(?:e|es|ed|edly)|(?:\w+s claim|claimed|argue[sd]?|assert(?:s|ed)?) that)(?: that)?(?: the| an?)?$")      # someone said it. The document doesn't
 TAKES_BACK = {"however", "but", "except", "unless"}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
@@ -29,10 +31,11 @@ SHORT_BIG = set("k m mn b bn t tn trn l cr x".split())
 SCALE = {"thousand": 10**3, "lakh": 10**5, "million": 10**6, "crore": 10**7, "billion": 10**9, "trillion": 10**12}
 UNITS = set("day days week weeks month months year years hour hours minute minutes am pm mg mcg g kg ml l km cm mm m mph kmh kb mb gb tb miles metres meters feet inches times bps basis".split())
 # Limits an ellipsis can hide without a "not": "will pay ... $500" from "will pay at least $500".
-HIDDEN_LIMIT = re.compile(r"\b(?:at (?:least|most)|up to|(?:less|more|fewer) than|half|part of|limited to|restricted to|save (?:for|those|where|that|as)|business|working|partly|partially|sometimes|normally|usually|generally|maximum|minimum)\b")
+HIDDEN_LIMIT = re.compile(r"\b(?:at (?:least|most)|up to|(?:less|more|fewer) than|half|part of|limited to|restricted to|save (?:for|those|where|that|as)|business|working|partly|partially|sometimes|normally|usually|generally|maximum|minimum|other than|apart from|capped at|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|with (?:[a-z]+ ){0,3}(?:consent|approval|permission))\b")
+MAYBE = {"may", "might", "could", "should"}      # "The insurer ... pay", from "the insurer may pay"
 # The same limits just before a quote that starts with the amount, and what an amount at the end of a quote is counted in.
 SIZED = re.compile(r"(?:\bnot? )?\b(?:at (?:least|most)|(?:more|less|fewer|greater|higher|lower) than|up to|over|under|exceeding|about|around|approximately|roughly|nearly|almost|(?:maximum|minimum)(?: of)?)$")
-RATE = re.compile(r"(?:per|pa|pm|plus|above|each|every|annually|monthly|weekly|daily|an? (?:hour|day|night|week|month|quarter|year|visit|person))\b")
+RATE = re.compile(r"(?:per|pa|pm|plus|above|each|every|annually|monthly|weekly|daily|of (?:each|every)|in (?:thousands|millions|billions|lakhs?|crores?)|an? (?:hour|day|night|week|month|quarter|year|visit|person))\b")
 DASHES = set("-–—‐‑−")
 SHORT_FORMS = set("eg ie etc mr mrs ms dr inc ltd co corp vs st no art sec fig cf al".split())      # a full stop after these doesn't end a sentence
 GAP = re.compile(r"\[\s*(?:\.\.\.|…)\s*\]|\.\s?\.\s?\.\.?|…|\[[^\]\w]*\]")
@@ -129,6 +132,8 @@ def _cut_number(source: Source, last: int) -> str | None:
             if sure and len(w[last].text) <= 3: return f'the number goes on: "{source.text[w[last].start:w[last].end] + m[0]}"'
         if last > 1 and w[last - 1].text == "between" or last > 2 and w[last - 2].text == "between" and w[last - 1].text in MONEY:
             return f'the range goes on: "{source.original(last - 1, min(last + 2, len(w) - 1))}"'
+    if last > 1 and last + 1 < len(w) and w[last].text == "%" and w[last - 2].text == "between" and w[last - 1].text[0].isdigit():
+        return f'the range goes on: "{source.original(last - 2, min(last + 3, len(w) - 1))}"'      # "between 5%"
     if last + 1 < len(w) and w[last].text[-1].isdigit():
         joined = source.text[w[last].end:w[last + 1].start].strip(); to = last + 1 + (w[last + 1].text == "to")
         end = to + (to < len(w) and w[to].text in MONEY)
@@ -201,6 +206,8 @@ def _before(source: Source, first: int) -> list[str]:
         return [f'note: just before the quote it says "{source.original(near, first - 1)}"']      # "if the member has paid" isn't "the member has paid"
     lead_in = [x.text for x in w[max(0, first - 4):first]]
     while lead_in and re.search(r"[.;:!?,]", source.text[w[first - len(lead_in)].end:w[first].start]): lead_in.pop(0)
+    if m := SAID.search(" ".join(lead_in)):
+        return [f'note: just before the quote it says "{source.original(first - len(m[0].split()), first - 1)}"']
     amount = w[first].text[0].isdigit() or w[first].text in MONEY
     if amount and (m := SIZED.search(" ".join(lead_in))) or not amount and (m := re.search(r"\b(?:only|some|few|most)$", " ".join(lead_in))):
         return [f'note: just before the quote it says "{source.original(first - len(m[0].split()), first - 1)}"']
@@ -228,7 +235,9 @@ def _after(source: Source, last: int) -> list[str]:
     between = source.text[w[last].end:w[last + 1].start] if last + 1 < len(w) else ""
     if last + 1 < len(w) and w[last].text[-1].isdigit() and w[last + 1].text in UNITS and not between.strip(" \n\t-"):
         return [f'note: the sentence goes on "{source.original(last, last + 1)}"']
-    if last + 1 < len(w) and (w[last].text[-1].isdigit() or w[last].text == "%") and (between.strip() == "/" and w[last + 1].text.isalpha() or re.fullmatch(r"[ \t\u00a0]*\n?[ \t]*", between) and RATE.match(" ".join(x.text for x in w[last + 1:last + 3]))):
+    if re.fullmatch(r"(?:19|20)\d\d", w[last + 1].text if last + 1 < len(w) else "") and re.fullmatch(r",?\s+", between) and any(MONTH.match(x.text) for x in w[max(0, last - 1):last + 1]):
+        return [f'note: the sentence goes on "{source.original(last, last + 1)}"']      # "3 March" from "3 March 2026"
+    if last + 1 < len(w) and (w[last].text[-1].isdigit() or w[last].text == "%") and (between.strip() == "/" and w[last + 1].text.isalpha() or re.fullmatch(r"[ \t\u00a0]*\n?[ \t]*\(?", between) and RATE.match(" ".join(x.text for x in w[last + 1:last + 3]))):
         return [f'note: the sentence goes on "{source.original(last, min(last + 2, len(w) - 1))}"']
     if between and w[last + 1].text in TAKES_BACK and re.search(r"[.;]", between):      # "We pay hospital bills. However, room rent is not covered."
         return [f'note: the next part starts "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
@@ -303,7 +312,7 @@ def _judge(quote: str, source: Source, first: int, ends: list[int]) -> Check:
     joins = [_joins_sentences(source, a, b) for a, b in gaps]
     if any(joins) and not SHOWS_STOP.search(quote): return Check(quote, CUT, where, text, ['the "..." joins parts of two different sentences'])
     turned = [f'note: the part left out contains "{w}"' for w in hidden if TURNS.match(w)][:1]
-    limits = turned or [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1] or [f'note: the part left out contains "{m[0]}"' for m in [HIDDEN_LIMIT.search(" ".join(hidden))] if m] or ['note: the "..." skips to a later sentence'] * any(joins)
+    limits = turned or [f'note: the part left out contains "{w}"' for w in hidden if w in LIMITS][:1] or [f'note: the part left out contains "{m[0]}"' for m in [HIDDEN_LIMIT.search(" ".join(hidden))] if m] or [f'note: the part left out contains "{source.words[b - 1].text}"' for a, b in gaps if b - a > 1 and source.words[b - 1].text in MAYBE][:1] or ['note: the "..." skips to a later sentence'] * any(joins)
     if numbers := [source.original(i, i) for a, b in gaps for i in range(a + 1, b) if source.words[i].text[0].isdigit() and i not in source.labels]:
         limits.append(f'note: the part left out has other numbers in it: {", ".join(numbers[:3])}')
     return Check(quote, FOUND if len(ends) == 1 else SHORTENED, where, text, limits + _condition(source, first, ends[-1]))

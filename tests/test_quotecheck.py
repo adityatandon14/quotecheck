@@ -621,3 +621,40 @@ def test_a_range_at_the_very_end_of_the_document_is_still_a_range():
     for text in ("The rule applies to sections 3-5.", "The rule applies to sections 3 to 5"):
         assert check("The rule applies to sections 3", Source(text)).verdict == "misleading cut"
     for text in ("The rule applies to sections 3", "The rule applies to sections 3 to"): assert check("The rule applies to sections 3", Source(text)).ok
+
+
+@pytest.mark.parametrize("text, quote, shows", [
+    ("The insurer will pay all claims other than dental claims in full.", "The insurer will pay all claims ... in full", "other than"),
+    ("The plan is capped at 5 visits a year.", "The plan is ... 5 visits a year", "capped at"),
+    ("The insurer will pay all claims apart from dental claims in full.", "The insurer will pay all claims ... in full", "apart from"),
+    ("The insurer may pay the claim in full.", "The insurer ... pay the claim in full", "may"),
+    ("The landlord may, in rare cases, enter the flat at night.", "The landlord may ... enter the flat at night", "in rare cases"),
+    ("The landlord may with written consent enter the flat at night.", "The landlord may ... enter the flat at night", "with written consent")])
+def test_an_exception_or_a_may_hidden_by_dots_is_shown(text, quote, shows):
+    r = check(quote, Source(text)); assert r.ok and shows in " ".join(r.differences)
+
+
+@pytest.mark.parametrize("text, quote, shows", [
+    ("Claims must be filed by 3 March 2026.", "Claims must be filed by 3 March", "2026"), ("Claims must be filed by March 3, 2026.", "Claims must be filed by March 3", "2026"),
+    ("Claims must be filed by March 2026.", "Claims must be filed by March", "2026"), ("The member must pay the first $100 of each claim.", "The member must pay the first $100", "of each"),
+    ("Sales for the year were $5 (in millions).", "Sales for the year were $5", "in millions"), ("Members get free care for 30 days.", "Members get free care", "for 30 days"),
+    ("Members get free care for the first year.", "Members get free care", "for the first"), ("The member pays 5% in fees from 2028.", "The member pays 5% in fees", "from 2028")])
+def test_the_year_or_the_period_a_quote_stops_before_is_shown(text, quote, shows):
+    r = check(quote, Source(text)); assert r.ok and shows in " ".join(r.differences) and not check(text, Source(text)).differences
+
+
+@pytest.mark.parametrize("text", ["The plaintiff alleges the product caused the harm.", "The plaintiff alleged that the product caused the harm.", "Some critics claim that the product caused the harm."])
+def test_an_allegation_quoted_as_a_fact_is_shown(text):
+    r = check("the product caused the harm", Source(text)); assert r.ok and "just before the quote" in " ".join(r.differences)
+
+
+def test_half_a_range_of_percentages_fails():
+    text = Source("The rate is between 5% and 9% for members.")
+    assert check("The rate is between 5%", text).verdict == "misleading cut" and check("The rate is between 5% and 9%", text).ok
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The office closes on 3 March. 2026 staff were invited.", "The office closes on 3 March"), ("The insurer shall pay the claim in full.", "The insurer ... pay the claim in full"),
+    ("The member files a claim that the form covers.", "The member files a claim"), ("The plan pays for one member of the family.", "The plan pays for one member"),
+    ("A claim that is late is paid in part by us.", "is late is paid in part by us"), ("Each claim that the member files is paid.", "the member files is paid")])
+def test_ordinary_wording_near_a_quote_shows_no_note(text, quote): assert check(quote, Source(text)).ok and not check(quote, Source(text)).differences
