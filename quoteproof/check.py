@@ -19,10 +19,10 @@ NEGATIVE = set("no not never non none neither nor cannot without except unless e
 TURNS = re.compile(r"(?:exclud|exempt|prohibit|forbid|refus|declin|den(?:y|ies|ied)$|prevent|bann?(?:ed|s)?$|bar(?:red|s)$|loses?$|false$|untrue$|waive|unable$|ineligib|fail(?:s|ed)?$|reject|avoid(?:s|ed)?$|refrain|stop$|ceas(?:e|es|ed)$|stop(?:s|ped)$|void$)")
 STRENGTH = set("shall must should may might can will would could only always all any every some most at least up to if".split()) - {"at", "to", "up"}
 LIMITS = {"unless", "except", "provided", "if", "only", "subject", "until", "but", "excluding", "however", "although", "though"}
-GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while", "without", "solely", "exclusively", "insofar", "assuming", "during", "whichever", "barring", "upon", "pending"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
+GOES_ON = LIMITS | {"less", "minus", "once", "when", "where", "after", "within", "before", "while", "without", "solely", "exclusively", "insofar", "assuming", "whenever", "till", "during", "whichever", "barring", "upon", "pending"}      # only a limit when it comes straight after the quote      # the sentence goes on to say when it holds
 LIMIT_PAIRS = {("save", "as"), ("at", "its"), ("for", "up"), ("to", "a"), ("for", "a"), ("other", "than"), ("apart", "from"), ("save", "for"), ("save", "where"), ("save", "that"), ("up", "to"), ("as", "long"), ("so", "long"),
                ("or", "above"), ("or", "over"), ("or", "more"), ("or", "older"), ("or", "below"), ("or", "under"), ("or", "less"), ("or", "younger"), ("and", "above"), ("and", "over")}
-LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|in the absence|as soon as|following (?:an?|the|\d+|receipt|completion|approval|notice)|on (?:receipt|proof|payment|demand)|(?:which|that) (?:exceeds?|is over|are over)|had (?:it|he|she|they|we|you|the \w+) been|in (?:\w+ )?(?:instal|install)ments?|by (?:the end of |\d+ (?:%|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|for (?:the first|\d+ (?:hour|day|week|month|year)s?)|(?:from|starting|beginning) (?:(?:in|on|from) )?(?:19|20)\d\d)\b")
+LIMIT_PHRASE = re.compile(r"(?:to the (?:maximum |full |fullest )?extent|in the event|in case|on (?:the )?condition|in excess of|(?:above|over|under|below|aged|exceeding|at) [$€£¥₹]?\s?\d[\d.]*|(?:resulting|arising) (?:from|out of)|caused by|with (?:[a-z]+ ){0,3}(?:consent|approval|permission|authori[sz]ation)|from the (?:second|third|fourth|fifth) (?:year|month|day|week)|(?:that|which) (?:is|are) (?:(?:medically|strictly|reasonably) )?(?:necessary|required|preapproved|approved|authori[sz]ed|prescribed)|at (?:the|its|our|their) (?:sole |absolute )?discretion|capped at|limited to|with the exception|net of|in part|in (?:exceptional|limited|certain|rare|special|some) (?:cases|circumstances|situations)|in the absence|as soon as|following (?:an?|the|\d+|receipt|completion|approval|notice)|on (?:receipt|proof|payment|demand)|(?:which|that) (?:exceeds?|is over|are over)|had (?:it|he|she|they|we|you|the \w+) been|in (?:\w+ )?(?:instal|install)ments?|by (?:the end of |\d+ (?:%|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|for (?:the first|\d+ (?:hour|day|week|month|year)s?)|(?:from|starting|beginning) (?:(?:in|on|from) )?(?:19|20)\d\d)\b")
 MONTH = re.compile(r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$")
 SAID = re.compile(r"\b(?:alleg(?:e|es|ed|edly)|(?:\w+s claim|claimed|argue[sd]?|assert(?:s|ed)?) that|(?:myth|rumou?r|untrue|wrong|incorrect|mistaken|doubt(?:s|ed|ful)?|disagree[sd]?|disput(?:e|es|ed)|den(?:y|ies|ied)|propos(?:al|e|es|ed)|recommend(?:s|ed)?|suggest(?:s|ed)?|unlikely|unclear|uncertain)(?: to (?:say|claim|think))? that|rather than|instead of)(?: that)?(?: the| an?)?$")      # someone said it, or it's what doesn't happen. The document doesn't say it does
 UNSURE = re.compile(r"\b(?:(?:little|limited|insufficient|weak|scant|inconclusive) evidence that|(?:critics|opponents|some|many|others|they|he|she) (?:say|says|said|argue|believe|think|fear)(?: that)?|(?:told|heard|testified|believe[sd]?|thinks?|thought|fear(?:s|ed)?|hope[sd]?|expect(?:s|ed)?|predict(?:s|ed)?|warn(?:s|ed)?) that|(?:everything|anything|everyone|anyone) but)(?: the| an?)?$"
@@ -30,6 +30,7 @@ UNSURE = re.compile(r"\b(?:(?:little|limited|insufficient|weak|scant|inconclusiv
 TAKES_BACK = {"however", "but", "except", "unless"}
 CONDITIONS = {"if", "unless", "except", "subject", "provided", "until"}      # a sentence can also start with one
 OPENS = CONDITIONS | {"where", "when", "whenever", "once", "during", "without"}
+FORMERLY = re.compile(r"(?:previously|formerly|historically|originally|until (?:19|20)\d\d|(?:under|in) the (?:old|former|previous|earlier) )")      # an old rule, not the one in force
 BIGGER = set("hundred thousand million billion trillion lakh crore % ‰".split())      # "$5" isn't "$5 million"
 SHORT_BIG = set("k m mn b bn t tn trn l cr x".split())
 SCALE = {"thousand": 10**3, "lakh": 10**5, "million": 10**6, "crore": 10**7, "billion": 10**9, "trillion": 10**12}
@@ -247,7 +248,7 @@ def _under_heading(source: Source, last: int) -> list[str]:
 def _opens_with(source: Source, start: int, first: int) -> list[str]:
     """ "If you are over 65, we pay half": a quote of the second part should show the first."""
     w = source.words
-    opens = start < first and (w[start].text in CONDITIONS or "," in source.text[w[start].end:w[first].start] and (w[start].text in OPENS or [x.text for x in w[start:start + 3]] == ["in", "the", "event"]))
+    opens = start < first and (w[start].text in CONDITIONS or "," in source.text[w[start].end:w[first].start] and (w[start].text in OPENS or [x.text for x in w[start:start + 3]] == ["in", "the", "event"] or FORMERLY.match(" ".join(x.text for x in w[start:min(start + 5, first)]))))
     return [f'note: the sentence starts "{source.original(start, min(first - 1, start + 11))}"'] if opens else []
 
 
@@ -263,7 +264,7 @@ def _after(source: Source, last: int) -> list[str]:
         return [f'note: the sentence goes on "{source.original(last, last + 1)}"']      # "3 March" from "3 March 2026"
     if last + 1 < len(w) and (w[last].text[-1].isdigit() or w[last].text == "%") and (between.strip() == "/" and w[last + 1].text.isalpha() or re.fullmatch(r"[ \t\u00a0]*\n?[ \t]*\(?", between) and RATE.match(" ".join(x.text for x in w[last + 1:last + 3]))):
         return [f'note: the sentence goes on "{source.original(last, min(last + 2, len(w) - 1))}"']
-    if between and w[last + 1].text in TAKES_BACK and re.search(r"[.;]", between):      # "We pay hospital bills. However, room rent is not covered."
+    if between and (w[last + 1].text in TAKES_BACK and re.search(r"[.;]", between) or w[last + 1].text in CONDITIONS and re.fullmatch(r"\s*;\s*", between)):      # "We pay hospital bills. However, room rent is not covered."
         return [f'note: the next part starts "{source.original(last + 1, min(last + 6, len(w) - 1))}"']
     if last + 1 < len(w) and _limit(source, last + 1) and not re.search(r"[.;:!?]", between):
         return [f'note: the sentence goes on "{source.original(last + 1, min(last + 6, len(w) - 1))}"']

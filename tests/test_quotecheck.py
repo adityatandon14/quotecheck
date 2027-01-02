@@ -905,3 +905,22 @@ def test_more_labels_for_a_quote_are_read(answer):
 def test_json_saved_as_text_is_read_as_claims(wrap):
     claims = [{"claim": "You have a month to appeal to the board", "quote": "Members may appeal to the board within 30 days", "page": n} for n in (1, 2)]
     assert [c.verdict for c in check_answer(wrap.format(json.dumps(claims, indent=1)), TWO_PAGES)] == ["wrong page", "found"]      # the claim isn't a quote
+
+
+@pytest.mark.parametrize("more", ["whenever premiums are paid", "till age 60", "resulting from an accident", "caused by an accident", "arising out of an accident", "with prior approval", "with our written consent",
+                                  "from the second year", "under 60 years of age", "aged 18 to 60", "that is medically necessary", "which are pre-approved", "; provided that notice is given", "; subject to clause 9"])
+def test_still_more_limits_after_a_quote_are_shown(more):
+    c = check("The insurer will pay for surgery", Source(f"The insurer will pay for surgery{'' if more[0] == ';' else ' '}{more}."))
+    assert c.ok and any(more.strip("; ").split()[0] in d for d in c.differences)
+
+
+@pytest.mark.parametrize("before", ["Previously, ", "Formerly, ", "Until 2020, ", "Under the old rules, "])
+def test_an_old_rule_quoted_as_the_rule_is_shown(before):
+    c = check("members paid nothing for care at home", Source(f"{before}members paid nothing for care at home."))
+    assert c.ok and any(before.split()[0].strip(",") in d for d in c.differences)
+
+
+@pytest.mark.parametrize("more", ["with a doctor of your choice", "that the member asks for", "from the hospital directly", ". Provided forms are in the annex", "; the forms are in the annex", "under the plan", "with care"])
+def test_ordinary_endings_like_those_show_no_note(more):
+    c = check("The insurer will pay for surgery", Source(f"The insurer will pay for surgery{'' if more[0] in '.;' else ' '}{more}."))
+    assert c.ok and not c.differences
