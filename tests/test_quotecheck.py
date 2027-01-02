@@ -1093,3 +1093,19 @@ def test_a_split_word_hides_nothing():
     assert check("The writ- ten no- tice is sent", Source(["Cover page.", BROKEN]), page=1).verdict == "wrong page"
     assert check("First- and second-year members do", Source(BROKEN)).verdict == "misleading cut"
     assert [c.verdict for c in check_answer('It says "bind an AAL2 au- thenticator".', Source(BROKEN))] == ["changed"]
+
+
+@pytest.mark.parametrize("source,quote", [
+    ("The applicant's ownership of the machine-readable card is confirmed.", "The **applicant**'s ownership of the `machine`-readable card"),
+    ("The applicant's ownership of the machine-readable card is confirmed.", "ownership of the machine-**readable** card is confirmed"),
+    ("The **applicant**'s ownership of the `machine`-readable card is confirmed.", "The applicant's ownership of the machine-readable card"),
+    ("The user's card & licence are checked.", "The user&#39;s card &amp; licence are checked"),
+])
+def test_bold_code_and_html_marks_inside_a_word_change_nothing(source, quote): assert check(quote, Source(source)).verdict == "found"
+
+
+def test_marks_do_not_hide_a_change():
+    assert check("The fee is 5**3 pounds", Source("The fee is 53 pounds.")).verdict == "changed"
+    assert check("The user&#39;s card is not checked", Source("The user's card is checked.")).verdict == "changed"
+    assert check("The table says A&amp;B are paid", Source("The table says A&amp;B are paid.")).verdict == "found"
+    assert [c.verdict for c in check_answer('[{"quote": "The user&#39;s card is checked"}]', Source("The user's card is checked."))] == ["found"]

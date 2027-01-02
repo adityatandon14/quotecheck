@@ -9,7 +9,7 @@ from decimal import Decimal
 from difflib import SequenceMatcher
 from html import unescape
 
-from .source import Source
+from .source import IN_WORD, Source
 from .words import _ONES, MONEY, NUMBER, words
 
 FOUND, SHORTENED, CUT, CHANGED, WRONG_PAGE, MISSING, TOO_SHORT = "found", "shortened", "misleading cut", "changed", "wrong page", "not in source", "too short"
@@ -318,7 +318,7 @@ def _wrong_page(pages: tuple, where: int) -> str:
 
 
 def _tidy(quote: str) -> str:
-    quote = re.sub(r"\[(\w)\](?=\w)", r"\1", quote)                     # [T]he becomes The
+    quote = re.sub(r"\[(\w)\](?=\w)", r"\1", IN_WORD.sub("", quote))                     # [T]he becomes The
     return re.sub(r"\s*[\[(](?:sic|(?:my |our )?(?:emphasis|italics|bold)(?: (?:added|mine|ours|in original))?)[\])]", "", quote, flags=re.I)
 
 
@@ -450,7 +450,7 @@ def check(quote: str, source: Source, page: int | str | tuple[int, int] | None =
             return Check(quote, WRONG_PAGE, where, source.original(first, ends[-1]), [_wrong_page(pages, where)])
         # The same words can be there twice, once after "not" and once on their own. The quote is honest if any one place is.
         return min((_judge(quote, source, first, ends) for first, ends in on_page), key=lambda c: (not c.ok, len(c.differences)))
-    if (joined := SPLIT.sub("", quote)) != quote: return replace(check(joined, source, page, 1), quote=quote)
+    if (joined := SPLIT.sub("", unescape(quote))) != quote: return replace(check(joined, source, page, 1), quote=quote)
     wanted = [w for p in pieces for w in p]
     if source.with_headers and _places(pieces, source.with_headers): return check(quote, source.with_headers, page, least)      # it quotes a header, or a line taken for one
     if near := _closest(wanted, source):

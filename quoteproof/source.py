@@ -17,6 +17,10 @@ BULLET = re.compile(r"^[ \t]*(?:[•▪●◦‣⁃∙·○■□➢➤\uf0b7\uf
 CITATION = re.compile(r"(?:(?<=[^\W\d_])|(?<=[.,;:)\"”])[ \t]?)\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]|(?<=[.,;:\"”])[⁰¹²³⁴⁵⁶⁷⁸⁹]+")      # paid.[12] or paid[3, 4] or paid.¹, not "within [30] days"
 
 
+# **applicant**'s and `machine`-readable: bold or code marks in the middle of a word
+IN_WORD = re.compile(r"(?<=[^\W\d_])(?:\*{1,3}|`)(?=['’\-‐‑][^\W\d_])|(?<=[^\W\d_][-‐‑])(?:\*{1,3}|`)(?=[^\W\d_])")
+
+
 def _shape(line: str) -> str: return re.sub(r"\d+", "#", line.strip().casefold())
 
 
@@ -46,6 +50,7 @@ def read_text(path: str | Path) -> str:
 class Source:
     def __init__(self, pages: list[str] | str, name: str = "source", headers: bool = False):
         given = [pages] if isinstance(pages, str) else list(pages)
+        given = [IN_WORD.sub("", p) for p in given]
         self.name, self.pages = name, given if headers else drop_repeats(given)
         self._given = None if self.pages == given else given
         self.text = "\n".join(self.pages)
