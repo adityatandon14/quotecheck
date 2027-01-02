@@ -1109,3 +1109,39 @@ def test_marks_do_not_hide_a_change():
     assert check("The user&#39;s card is not checked", Source("The user's card is checked.")).verdict == "changed"
     assert check("The table says A&amp;B are paid", Source("The table says A&amp;B are paid.")).verdict == "found"
     assert [c.verdict for c in check_answer('[{"quote": "The user&#39;s card is checked"}]', Source("The user's card is checked."))] == ["found"]
+
+
+@pytest.mark.parametrize("text, quote, note", [
+    ("The plan covers glasses. This does not apply to adults.", "The plan covers glasses.", "This does not apply"),
+    ("The plan covers new glasses. This benefit doesn't apply to adults.", "The plan covers new glasses", "This benefit doesn't apply"),
+    ("The tenant must pay all repairs. This clause was repealed in 2020.", "The tenant must pay all repairs", "This clause was repealed"),
+    ("The tenant must pay all repairs. This applies only to shops.", "The tenant must pay all repairs", "This applies only to shops"),
+    ("It would be wrong to say the tenant must pay all repairs.", "the tenant must pay all repairs", "wrong to say"),
+    ("It is misleading to claim that the tenant must pay all repairs.", "tenant must pay all repairs", "misleading to claim that the"),
+    ("Under the repealed Act, the tenant must pay all repairs.", "the tenant must pay all repairs", "Under the repealed Act"),
+    ("From 2030, members will pay no fee for scans.", "members will pay no fee for scans", "From 2030"),
+    ("With effect from 1 January 2030, members will pay no fee for scans.", "members will pay no fee for scans", "With effect from 1 January 2030"),
+])
+def test_a_later_start_or_a_sentence_that_takes_it_back_is_shown(text, quote, note):
+    c = check(quote, Source(text))
+    assert c.ok and any(note in d for d in c.differences), c
+
+
+@pytest.mark.parametrize("text, quote", [
+    ("The plan covers glasses. This applies to adults and children.", "The plan covers glasses."), ("The plan covers glasses. This is a popular benefit.", "The plan covers glasses."),
+    ("The plan covers glasses.\n\nDental care\nThis does not apply to adults.", "The plan covers glasses."), ("The tenant must pay all repairs. The lift was replaced in 2020.", "The tenant must pay all repairs"),
+    ("It is right to say the tenant must pay all repairs.", "the tenant must pay all repairs"), ("From London, members will pay no fee for scans.", "members will pay no fee for scans"),
+])
+def test_ordinary_sentences_around_a_quote_add_no_note(text, quote):
+    c = check(quote, Source(text))
+    assert c.ok and not c.differences, c
+
+
+@pytest.mark.parametrize("text, quote, ok", [
+    ("Interest is 1½% per month on late bills.", "Interest is 1.5% per month on late bills", True), ("Interest is 1½% per month on late bills.", "Interest is 1 1/2% per month on late bills", True),
+    ("Take 2 3/4 tablets every day with food.", "Take 2.75 tablets every day with food", True), ("Interest is 1.5% per month on late bills.", "Interest is 1½% per month on late bills", True),
+    ("Interest is 1½% per month on late bills.", "Interest is 1% per month on late bills", False), ("Interest is 1½% per month on late bills.", "Interest is 11/2% per month on late bills", False),
+    ("Interest is 1½% per month on late bills.", "Interest is 1.25% per month on late bills", False), ("Interest is 1½% per month on late bills.", "½% per month on late bills", False),
+    ("Take ½ tablet every day with food.", "Take 1½ tablet every day with food", False),
+])
+def test_a_half_written_as_a_fraction_or_a_decimal(text, quote, ok): assert check(quote, Source(text)).ok is ok
