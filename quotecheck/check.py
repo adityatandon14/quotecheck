@@ -376,8 +376,32 @@ AFTER = rf"(?:[*_]{{0,3}}[^\S\n]*(?:(?:,|[-–—]{{1,2}})?[^\S\n]*(?:on\s+|see\
 BEFORE = re.compile(rf"{PAGES}(?:\s*,|[^.;:!?\n\"“”|\d]{{0,50}}?(?::|\b(?:says|states|reads)\b[,:]?))[\s*_]*$", re.I)      # Page 3: / on page 3, / page 3 of the policy says
 CURLY = re.compile(rf"“(?P<text>[^“”]{{8,}}?)”{AFTER}", re.I)      # may have straight quotes inside
 LOW = re.compile(rf"„(?P<text>[^„“”\"]{{8,}}?)[“”\"]{AFTER}", re.I)
-QUOTED = re.compile(rf"(?:[“«]|(?<!\w)\")(?P<text>[^“”«»\"]{{8,}}?)[”»\"]{AFTER}", re.I)
-SINGLE = re.compile(rf"(?:‘|(?<!\w)')(?=\S)(?P<text>(?:[^'‘’\n]|(?<=\w)['’](?=\w)){{8,}}?)['’](?!\w){AFTER}", re.I)      # the ' in "insurer's" doesn't end it
+QUOTED = re.compile(rf"(?:[“«]|(?<![^\W_])\")(?P<text>[^“”«»\"]{{8,}}?)[”»\"]{AFTER}", re.I)
+SINGLE = re.compile(rf"(?:‘|(?<![^\W_])')(?=\S)(?P<text>(?:[^'‘’\n]|(?<=\w)['’](?=\w)){{8,}}?)['’](?![^\W_]){AFTER}", re.I)      # the ' in "insurer's" doesn't end it
+
+
+_LABEL = r"(?:(?:exact|direct|verbatim|supporting|source|policy|relevant|original|key)[ \t]+)?(?:quotes?|quotations?|excerpts?|source text|verbatim text)"
+LABELLED = re.compile(rf"^(?P<label>[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)?[*_]{{0,3}}{_LABEL}[*_]{{0,3}}[ \t]*:[*_]{{0,3}}[ \t]*)(?P<text>[^\n]+?)(?P<page>[ \t]*[\(\[][^()\[\]\n]{{0,60}}?{PAGES.replace('?P<page>', '')}[\)\]])?[ \t]*$", re.I | re.M)
+NO_QUOTE = re.compile(r"(?:none|n/?a|not (?:found|applicable|available|provided|stated|given)|no (?:\w+ )?(?:quotes?|quotation|text|passage|excerpt))\b", re.I)
+
+
+def _mark(text: str, least: int) -> str:
+    """Puts quote marks round text that a label or a table heading says is a quote, unless it has its own."""
+    plain = text.strip(" \t*_`")
+    if not plain or plain[0] in "\"'“‘«„>" or NO_QUOTE.match(plain) or re.search("[“”]", plain) or any(len(words(m["text"])) >= least for m in _quotations(plain)): return text
+    return f"“{plain}”"
+
+
+def _mark_unmarked(answer: str, least: int) -> str:
+    """ "**Quote:** The insurer shall pay", and the cells under "Quote" in a table, have no quote marks for _quotations to find."""
+    answer, column, lines = LABELLED.sub(lambda m: m["label"] + _mark(m["text"], least) + (m["page"] or ""), answer), None, []
+    for line in answer.split("\n"):
+        cells = line.split("|")
+        if not line.lstrip().startswith("|"): column = None
+        elif column is None: column = next((i for i, c in enumerate(cells) if re.fullmatch(_LABEL, c.strip(" \t*_"), re.I)), -1)
+        elif 0 < column < len(cells) and re.search(r"\w", cells[column]): cells[column] = f" {_mark(cells[column], least).strip()} "; line = "|".join(cells)
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def _quotations(text: str) -> list[re.Match]:
@@ -407,6 +431,7 @@ def check_answer(answer: str, source: Source, least: int = 4) -> list[Check]:
     """Checks every quotation in a piece of writing. Shorter ones are skipped: they're names for things, not evidence."""
     answer = unescape(re.sub(r"<(/?)(?:blockquote|q)\b[^>]*>", lambda m: "”" if m[1] else "“", answer, flags=re.I))      # &quot; is a quote mark
     answer = re.sub(r"(?<!`)``(?!`)([^`\n]{8,}?)''", r"“\1”", answer.translate({ord("‹"): "«", ord("›"): "»"}))      # LaTeX writes ``...''
+    answer = _mark_unmarked(answer, least)
     marks = _quotations(answer)
     found = [(m.start(), m["text"], _page_of(m, last.end() if last else 0)) for last, m in zip([None] + marks, marks)] + list(_block_quotes(answer, least))
     found = [(at, *_page_inside(q, page, source)) for at, q, page in found]

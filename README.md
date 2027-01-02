@@ -84,6 +84,7 @@ A "..." is fine if it hides something harmless. If it hides a "not", or joins th
 ## What it can't do
 
 - It checks that a quote is real. It can't tell whether the quote supports the claim next to it.
+- In a text answer, it checks what is marked as a quote: quote marks, a block quote, a line that starts "Quote:" or a table column headed "Quote". Words copied without any of those aren't checked.
 - It can't read scanned PDFs without text recognition.
 - The altered quotes were made by a script. Real AI mistakes may come in other shapes.
 - Tables can come out of a PDF in an odd order.

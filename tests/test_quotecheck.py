@@ -658,3 +658,24 @@ def test_half_a_range_of_percentages_fails():
     ("The member files a claim that the form covers.", "The member files a claim"), ("The plan pays for one member of the family.", "The plan pays for one member"),
     ("A claim that is late is paid in part by us.", "is late is paid in part by us"), ("Each claim that the member files is paid.", "the member files is paid")])
 def test_ordinary_wording_near_a_quote_shows_no_note(text, quote): assert check(quote, Source(text)).ok and not check(quote, Source(text)).differences
+
+
+CLAIMS = Source("The insurer shall pay the claim within 30 days.\fThe member must report a loss within 60 days of the event. The \"Insured\" must keep all receipts for two years.")
+@pytest.mark.parametrize("answer", [
+    '_"{}"_', "__“{}”__", "_'{}'_", "Quote: {}", "**Quote:** {}", "- **Exact quote**: {}", "2. Source text: *{}*", "Supporting excerpt: `{}`", "Quote: {} (page 1)", "**Quote:** {}\n**Page:** 1",
+    "| Claim | Quote |\n|---|---|\n| pays | {} |", "| Claim | Exact quote | Page |\n|:--|:--|--:|\n| pays | *{}* | 1 |", "| **Quote** |\n|---|\n| {} |"])
+def test_quotes_with_a_label_or_in_a_quote_column_are_checked(answer):
+    for text, verdict in (("The insurer shall pay the claim within 90 days", "changed"), ("The insurer shall pay the claim within 30 days", "found")):
+        assert [c.verdict for c in check_answer(answer.replace("{}", text), CLAIMS)] == [verdict]
+
+
+def test_a_wrong_page_beside_a_labelled_quote_is_noticed():
+    for answer in ("Quote: {} (page 2)", "**Quote:** {}\n**Page:** 2", "| Quote | Page |\n|---|---|\n| {} | 2 |"):
+        assert [c.verdict for c in check_answer(answer.replace("{}", "The insurer shall pay the claim within 30 days"), CLAIMS)] == ["wrong page"], answer
+
+
+@pytest.mark.parametrize("answer, verdicts", [
+    ("Quote: none of the pages cover this", []), ("Quote: No relevant quote was found in the policy", []), ("Quote: not found anywhere in this document", []), ("Quote: N/A", []), ("The price quote: it was sent to the member last week", []), ("| Claim | Quoted price |\n|---|---|\n| the roof | about five hundred dollars |", []),
+    ('Quote: section 1 says "The insurer shall pay the claim within 30 days"', ["found"]), ('Quote: "The insurer shall pay the claim within 30 days"', ["found"]), ("Quote:\n> The insurer shall pay the claim within 30 days", ["found"]),
+    ('Quote: The "Insured" must keep all receipts for two years', ["found"]), ("| Quote |\n|---|\n| \"The insurer shall pay the claim within 30 days\" |", ["found"]), ("file_name = 'some long text here'", ["not in source"])])
+def test_a_label_without_a_quote_is_left_alone(answer, verdicts): assert [c.verdict for c in check_answer(answer, CLAIMS)] == verdicts
